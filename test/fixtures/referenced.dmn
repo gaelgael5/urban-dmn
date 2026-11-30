@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/"
+             xmlns:dmndi="https://www.omg.org/spec/DMN/20230324/DMNDI/"
+             xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/"
+             xmlns:urban="https://github.com/gaelgael5/urban-bpmn/schema/1.0"
+             xmlns:other="https://example.com/other-tool"
+             id="_referenced"
+             name="Referenced"
+             namespace="https://urban-dmn.example/referenced">
+  <inputData id="_ref-input" name="stale name">
+    <extensionElements>
+      <urban:reference cle="OBJ-42" type="business-object" />
+      <other:marker note="from another tool" />
+    </extensionElements>
+    <variable id="_ref-input-var" name="stale name" typeRef="number" />
+  </inputData>
+  <knowledgeSource id="_ref-ks" name="old constraint name">
+    <extensionElements>
+      <urban:reference cle="CONSTRAINT-7" type="constraint" />
+    </extensionElements>
+  </knowledgeSource>
+  <dmndi:DMNDI>
+    <dmndi:DMNDiagram id="_ref-diagram">
+      <dmndi:DMNShape id="_ref-shape-input" dmnElementRef="_ref-input">
+        <dc:Bounds x="120" y="120" width="160" height="80" />
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="_ref-shape-ks" dmnElementRef="_ref-ks">
+        <dc:Bounds x="360" y="120" width="160" height="80" />
+      </dmndi:DMNShape>
+    </dmndi:DMNDiagram>
+  </dmndi:DMNDI>
+</definitions>

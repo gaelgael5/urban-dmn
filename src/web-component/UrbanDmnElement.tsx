@@ -9,7 +9,24 @@ import {
 import {
   normalize, type Normalized
 } from '@kie-tools/dmn-marshaller/dist/normalization/normalize';
-import { CHANGE_EVENT, type UrbanDmnApi } from '../contract/types.ts';
+import {
+  addStandaloneNode
+} from '@kie-tools/dmn-editor/dist/mutations/addStandaloneNode';
+import {
+  NODE_TYPES
+} from '@kie-tools/dmn-editor/dist/diagram/nodes/NodeTypes';
+import {
+  CHANGE_EVENT,
+  type AddReferencedNodeOptions,
+  type HostObject,
+  type ReferenceEntry,
+  type SetXmlOptions,
+  type UrbanDmnApi,
+  type UrbanDmnDelegates
+} from '../contract/types.ts';
+import {
+  listReferences, refreshNames, setReferenceOn
+} from '../references.ts';
 import { componentStyleSheet, editorStyleSheet } from './styles.ts';
 
 type State =
@@ -70,6 +87,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   #container: HTMLDivElement;
   #root: Root | null = null;
   #state: State = { kind: 'empty' };
+  #delegates: UrbanDmnDelegates = {};
 
   constructor() {
     super();
@@ -97,13 +115,16 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     this.#root = null;
   }
 
-  setXml(xml: string): void {
+  setXml(xml: string, options?: SetXmlOptions): void {
     try {
       if (!xml || xml.trim() === '') {
         throw new Error('The document is empty.');
       }
       const marshaller = getMarshaller(xml, { upgradeTo: 'latest' });
       const model = normalize(marshaller.parser.parse());
+      if (options?.referencedObjects?.length) {
+        refreshNames(model.definitions, options.referencedObjects);
+      }
       this.#state = { kind: 'open', marshaller, model };
     } catch (error) {
       this.#state = {
@@ -121,6 +142,76 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     return this.#state.marshaller.builder.build(this.#state.model);
   }
 
+  get delegates(): UrbanDmnDelegates {
+    return this.#delegates;
+  }
+
+  set delegates(value: UrbanDmnDelegates) {
+    this.#delegates = value ?? {};
+  }
+
+  addReferencedNode(options: AddReferencedNodeOptions): string {
+    this.#openState();
+    const name = options.nom
+      ?? this.#delegates.resolveObjectName?.({
+        cle: options.cle, type: options.type
+      })
+      ?? options.cle;
+    const kind = options.kind ?? 'inputData';
+
+    return this.#mutateModel((model) => {
+      const { href } = addStandaloneNode({
+        definitions: model.definitions,
+        drdIndex: 0,
+        newNode: {
+          type: NODE_TYPES[kind],
+          bounds: {
+            '@_x': options.position?.x ?? 80,
+            '@_y': options.position?.y ?? 80,
+            '@_width': 160,
+            '@_height': 80
+          }
+        },
+        externalModelsByNamespace: undefined
+      });
+      const id = href.startsWith('#') ? href.slice(1) : href;
+
+      const element = (model.definitions.drgElement ?? []).find(
+        (e) => e['@_id'] === id);
+      if (!element) {
+        throw new Error('The created node was not found in the model.');
+      }
+      element['@_name'] = name;
+      if ('variable' in element && element.variable) {
+        element.variable['@_name'] = name;
+      }
+      setReferenceOn(model.definitions, element, {
+        cle: options.cle, type: options.type
+      });
+      return id;
+    });
+  }
+
+  references(): ReferenceEntry[] {
+    const state = this.#openState();
+    return listReferences(state.model.definitions).map(
+      ({ element, ref }) => ({
+        ...ref,
+        elementId: String(element['@_id']),
+        nom: String(element['@_name'] ?? '')
+      }));
+  }
+
+  refreshReferencedNames(objects: ReadonlyArray<HostObject>): number {
+    const state = this.#openState();
+    const probe = structuredClone(state.model);
+    if (refreshNames(probe.definitions, objects) === 0) {
+      return 0;
+    }
+    return this.#mutateModel(
+      (model) => refreshNames(model.definitions, objects));
+  }
+
   get originalVersion(): string | undefined {
     return this.#state.kind === 'open'
       ? this.#state.marshaller.originalVersion
@@ -129,6 +220,30 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
 
   get lastError(): string | undefined {
     return this.#state.kind === 'error' ? this.#state.message : undefined;
+  }
+
+  #openState() {
+    if (this.#state.kind !== 'open') {
+      throw new Error('No DMN model is open.');
+    }
+    return this.#state;
+  }
+
+  /**
+   * Programmatic mutation of the model. The editor hands models
+   * back frozen (immer), so the mutation runs on a clone, which
+   * then replaces the state — the new identity makes the editor
+   * pick the change up, and the host is notified like any other
+   * edit.
+   */
+  #mutateModel<T>(mutate: (model: Normalized<DmnLatestModel>) => T): T {
+    const state = this.#openState();
+    const model = structuredClone(state.model);
+    const result = mutate(model);
+    this.#state = { ...state, model };
+    this.#render();
+    this.dispatchEvent(new CustomEvent(CHANGE_EVENT));
+    return result;
   }
 
   #onModelChange = (model: Normalized<DmnLatestModel>): void => {

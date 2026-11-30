@@ -2,17 +2,64 @@
  * Contract between the host page and the `<urban-dmn>` element.
  */
 
+/** Functional key of a host object. */
+export type ObjectKey = string;
+
+/** A host object designated by its key (and optional type). */
+export interface HostObjectRef {
+  cle: ObjectKey;
+  type?: string;
+}
+
+/** A host object with its display name. */
+export interface HostObject extends HostObjectRef {
+  nom: string;
+}
+
 /**
- * Host delegates — the extension points (reference resolution, cell
- * rendering…) arrive with a later ticket; the shape is reserved here
- * so hosts can already type their integration.
+ * Host delegates: functions the editor calls back into the host
+ * page. Same philosophy as urban-bpmn — the editor knows nothing of
+ * the host's catalog; the host provides it.
  */
 export interface UrbanDmnDelegates {
-  [key: string]: unknown;
+  /**
+   * Called when a referenced node is created without an explicit
+   * name: returns the display name of the host object. Returning
+   * undefined falls back to the object key.
+   */
+  resolveObjectName?(ref: HostObjectRef): string | undefined;
+}
+
+/** Options of `UrbanDmnApi.addReferencedNode`. */
+export interface AddReferencedNodeOptions extends HostObjectRef {
+  /** DMN element to create. Default: 'inputData'. */
+  kind?: 'inputData' | 'knowledgeSource';
+  /** Display name; defaults to the delegate, then to the key. */
+  nom?: string;
+  /** Position of the node on the diagram, in DRD coordinates. */
+  position?: { x: number; y: number };
+}
+
+/** A reference as reported by `UrbanDmnApi.references`. */
+export interface ReferenceEntry extends HostObjectRef {
+  /** Id of the DMN element carrying the reference. */
+  elementId: string;
+  /** Current display name of that element. */
+  nom: string;
 }
 
 /** Name of the event fired after each (debounced) model edit. */
 export const CHANGE_EVENT = 'urban-dmn-change';
+
+/** Options of `UrbanDmnApi.setXml`. */
+export interface SetXmlOptions {
+  /**
+   * Host objects already referenced by the file: their names
+   * replace the displayed names of the attached elements (the host
+   * is the source of truth for names).
+   */
+  referencedObjects?: ReadonlyArray<HostObject>;
+}
 
 /** Public surface of the `<urban-dmn>` element. */
 export interface UrbanDmnApi {
@@ -21,7 +68,28 @@ export interface UrbanDmnApi {
    * in memory to the latest version. An empty or invalid document
    * does not throw: the element renders an error message instead.
    */
-  setXml(xml: string): void;
+  setXml(xml: string, options?: SetXmlOptions): void;
+
+  /** Host delegates (see `UrbanDmnDelegates`). */
+  delegates: UrbanDmnDelegates;
+
+  /**
+   * Creates an Input Data (or Knowledge Source) attached to a host
+   * object: the element carries the object's key as an
+   * `<urban:reference>` extension, which survives save and reopen.
+   * Returns the id of the created DMN element.
+   */
+  addReferencedNode(options: AddReferencedNodeOptions): string;
+
+  /** Every host reference carried by the open model. */
+  references(): ReferenceEntry[];
+
+  /**
+   * Renames the elements attached to the given host objects —
+   * same effect as the `referencedObjects` option of `setXml`,
+   * for later updates. Returns the number of elements renamed.
+   */
+  refreshReferencedNames(objects: ReadonlyArray<HostObject>): number;
 
   /**
    * Serializes the current model back to DMN XML (latest version,

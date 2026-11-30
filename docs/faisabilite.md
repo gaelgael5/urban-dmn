@@ -169,10 +169,85 @@ donc un seul thème par document).
 - Coût unique de préparation des feuilles : ~160 ms (parse CSSOM du
   CSS de 2,2 Mo + filtrage).
 
+---
+
+# Ticket « Points d'extension : délégués de l'hôte, références, rendu d'une cellule »
+
+Classement des cinq points, avec pour chacun : **faisable par une API
+prévue**, **faisable en contournant** (comment, et le risque), ou
+**impossible sans modifier KIE**.
+
+## 1. Boîte à outils de l'hôte → **faisable en contournant, proprement**
+
+L'éditeur KIE n'a aucune API pour ajouter des entrées à sa palette
+(le panneau « DRG nodes » est fermé ; « external nodes » ne sert que
+les modèles DMN inclus). Le contournement retenu : la boîte à outils
+vit **dans la page hôte**, hors de l'éditeur, et la pose passe par
+`urban-dmn.addReferencedNode({cle, type, kind, position})`, qui crée
+l'Input Data (ou la Knowledge Source) **avec les mutations exportées
+de KIE** (`@kie-tools/dmn-editor/dist/mutations/addStandaloneNode` :
+nœud + shape DMNDI d'un coup). Risque de montée de version : ces
+mutations sont une API interne non documentée mais publiée ;
+signature stable à surveiller à chaque bump — un test la couvre.
+Limite : pas de glisser-déposer natif sur le canevas à ce stade
+(la pose est programmatique, position fournie par l'hôte).
+
+## 2. Délégué de pose → **faisable** (via le même contournement)
+
+`element.delegates = { resolveObjectName({cle, type}) }` : appelé à
+la création quand aucun nom n'est fourni. Vérifié par test.
+
+## 3. Référence dans le XML → **faisable par l'API prévue du marshaller**
+
+La balise d'`urban-bpmn` est reprise telle quelle :
+`<urban:reference cle="…" type="…"/>` dans `extensionElements`,
+espace de noms `https://github.com/gaelgael5/urban-bpmn/schema/1.0`
+(déclaré sur `definitions` s'il manque). Le marshaller représente
+`extensionElements` en JSON par nom qualifié et **préserve les
+éléments inconnus et leurs attributs** au parse → build, normalize
+compris. La clé survit à enregistrement + réouverture (testé),
+y compris après une édition dans l'éditeur. **Nuance** : le TEXTE
+interne des éléments inconnus est perdu (`<x>texte</x>` → `<x/>`) ;
+notre référence n'utilise que des attributs, donc sans impact — mais
+une extension étrangère à contenu textuel serait amputée. Autre
+nuance : la lecture est fidèle au préfixe réel du document (on
+résout le préfixe lié à l'espace de noms urban, quel qu'il soit).
+
+## 4. Noms à jour à l'ouverture → **faisable** (côté urban-dmn)
+
+`setXml(xml, { referencedObjects: [{cle, nom}] })` renomme les
+éléments rattachés (nœud + variable) ; `refreshReferencedNames()`
+pour les mises à jour ultérieures. L'hôte reste la source de vérité
+des noms. Vérifié par test, DRD et XML réexporté compris.
+
+## 5. Rendu d'une cellule de table → **impossible sans modifier KIE**
+
+Le mécanisme existe **à l'intérieur** de
+`@kie-tools/boxed-expression-component` (prop
+`cellComponentByColumnAccessor` de BeeTable), mais la chaîne
+`DmnEditor → BoxedExpressionEditor → DecisionTableExpression →
+BeeTable` le fixe en dur : rien n'est exposé dans les props de
+`DmnEditor`. Contournements envisageables, tous déconseillés :
+post-traitement du DOM par MutationObserver (très fragile, casse
+probable à chaque montée de version, coût d'entretien élevé) ou fork
+du composant (interdit par l'epic). La voie propre serait une PR
+amont à Apache KIE exposant un point d'injection de rendu de
+cellule. **Coût réel : élevé ; recommandation : ne pas en faire une
+exigence du produit.**
+
+## Garde-fous ajoutés
+
+- Les modèles rendus par l'éditeur sont gelés (immer) : toute
+  mutation programmatique passe par un clone (`structuredClone`)
+  puis une nouvelle identité de modèle, que l'éditeur recharge.
+- Une extension inconnue d'un autre outil présente dans le fichier
+  d'origine est conservée à l'enregistrement (testé, critère 3 du
+  ticket).
+
 ## Reste à vérifier (tickets suivants)
 
 - Monaco (édition FEEL) dans le shadow root, en conditions réelles.
-- Points d'extension : délégués de l'hôte, références, rendu de
-  cellule.
+- Démonstration des points faisables sur le site de démonstration
+  (boîte à outils cliquable, délégué, noms à jour).
 - Ouverture de la table de décision (boxed expressions) en conditions
   réelles sur le site de démonstration.

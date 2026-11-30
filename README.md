@@ -71,6 +71,35 @@ import { provideEditorCss } from "urban-dmn";
 provideEditorCss(cssText);
 ```
 
+## Points d'extension (références hôte)
+
+Comme `urban-bpmn`, le composant ne connaît pas les objets de
+l'application hôte : c'est elle qui les fournit. Un élément rattaché
+porte la clé de l'objet dans une extension
+`<urban:reference cle="…" type="…"/>` (même balise et même espace de
+noms qu'`urban-bpmn`), qui survit à l'enregistrement et à la
+réouverture — y compris dans les autres outils DMN, qui l'ignorent.
+
+```js
+const editor = document.querySelector("urban-dmn");
+
+// le délégué fournit les noms
+editor.delegates = {
+  resolveObjectName: ({ cle }) => catalogue.get(cle)?.nom
+};
+
+// boîte à outils côté hôte : poser un objet crée une Input Data
+editor.addReferencedNode({ cle: "OBJ-42", type: "business-object",
+                           position: { x: 640, y: 260 } });
+
+// à l'ouverture, l'hôte remet les noms à jour
+editor.setXml(xml, { referencedObjects: [
+  { cle: "OBJ-42", nom: "Score de risque client" }
+] });
+
+editor.references();   // → [{ cle, type, elementId, nom }]
+```
+
 ## Développement
 
 ```bash
