@@ -119,6 +119,20 @@ export const CHANGE_EVENT = 'urban-dmn-change';
  */
 export const SELECTION_EVENT = 'urban-dmn-selection';
 
+/**
+ * Name of the event fired whenever the displayed view changes —
+ * whatever the origin (host method, or a gesture inside the editor
+ * such as « Back to Diagram »). Its detail is a `ViewDetail`. View
+ * changes never emit `urban-dmn-change`, which stays reserved for
+ * model modifications.
+ */
+export const VIEW_EVENT = 'urban-dmn-view';
+
+/** Detail of the `urban-dmn-view` event. */
+export type ViewDetail =
+  | { vue: 'schema' }
+  | { vue: 'table'; decisionId: string };
+
 /** One selected diagram element, as reported to the host. */
 export interface SelectedElement {
   elementId: string;

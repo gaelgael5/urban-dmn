@@ -20,6 +20,7 @@ import {
 import {
   CHANGE_EVENT,
   SELECTION_EVENT,
+  VIEW_EVENT,
   type SelectedElement,
   type AddReferencedNodeOptions,
   type HostObject,
@@ -658,7 +659,17 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   };
 
   #onOpenedNodeChange = (nodeId: string | undefined): void => {
+    if (nodeId === this.#openedNodeId) {
+      return;
+    }
     this.#openedNodeId = nodeId;
+    // un seul événement par changement réel, quelle que soit
+    // l'origine (méthode de l'hôte ou geste dans l'éditeur)
+    this.dispatchEvent(new CustomEvent(VIEW_EVENT, {
+      detail: nodeId === undefined
+        ? { vue: 'schema' }
+        : { vue: 'table', decisionId: nodeId }
+    }));
   };
 
   #render(): void {

@@ -246,6 +246,18 @@ export function wire(mod, { fixturesBase = './' } = {}) {
     });
   }
 
+  /* ---- indicateur de vue : le sélecteur suit l'éditeur ---- */
+
+  principal.addEventListener('urban-dmn-view', (event) => {
+    if (vue === 'cote-a-cote') {
+      return; // en côte à côte, le sélecteur décrit la disposition
+    }
+    vue = event.detail.vue === 'table' ? 'table' : 'schema';
+    for (const bouton of document.querySelectorAll('[data-vue]')) {
+      bouton.classList.toggle('actif', bouton.dataset.vue === vue);
+    }
+  });
+
   /* ---- lecture seule ---- */
 
   const basculeLectureSeule =
