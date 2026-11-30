@@ -1,8 +1,121 @@
+# Rapport de faisabilité et recommandation
+
+Étude menée du 30 novembre 2026 (epic « Faisabilité : éditeur DMN
+React en composant web, sur l'éditeur d'Apache KIE »). Les annexes,
+plus bas, donnent les constats détaillés de chaque ticket ; cette
+première partie est la synthèse pour décider. **Le rapport
+recommande, Gael décide.**
+
+## Ce qui marche, ce qui ne marche pas
+
+| Point vérifié | Verdict | Classement |
+|---|---|---|
+| Monter l'éditeur KIE hors de son « envelope », en bibliothèque React ordinaire | ✅ marche | API prévue |
+| Aller-retour d'un fichier : DMN 1.0→1.6 ouvert, modifié, réexporté (DMNDI compris), réouvert identique | ✅ marche | API prévue (marshaller) |
+| Fichier d'un autre outil (Camunda Modeler, DMN 1.3) | ✅ s'ouvre | API prévue |
+| XML invalide ou vide : message, page vivante | ✅ marche | côté urban-dmn |
+| Isolation Shadow DOM, dans les deux sens, page hostile comprise | ✅ marche | contournement propre (`:root` → `:host`) |
+| Panneaux flottants portés dans `document.body` (Overlays…) | ✅ stylés et placés | contournement propre (feuille document filtrée CSSOM) |
+| Thème par variables CSS (polices, couleurs, fonds), bascule à chaud | ✅ marche | contournement propre (tokens PF remappés) |
+| Remplissages/traits des nœuds du DRD | ❌ non thémables | impossible sans modifier KIE (SVG posé par le code) |
+| Boîte à outils de l'hôte (pose d'un objet → Input Data / Knowledge Source) | ✅ marche | contournement propre (mutations exportées de KIE) ; pose programmatique, pas de drag natif |
+| Délégué de l'hôte (nom à la pose) | ✅ marche | côté urban-dmn |
+| Référence `urban:reference` (clé hôte dans le XML, survit à la réouverture) | ✅ marche | API prévue (extensions préservées — sauf texte interne des éléments inconnus) |
+| Noms remis à jour à l'ouverture par la liste de l'hôte | ✅ marche | côté urban-dmn |
+| Rendu personnalisé d'une cellule de table | ❌ | impossible sans modifier KIE (mécanisme interne non exposé) |
+| Vue table seule | ✅ marche | API prévue (`openBoxedExpressionEditor`) |
+| Retour au schéma | ✅ marche | contournement **fragile** (clic DOM sur « Back to Diagram », aucune API) |
+| Vue schéma + table côte à côte (la vue Ossie-studio) | ✅ marche | deux instances synchronisées par XML |
+
+Le tout est couvert par 25 tests navigateur, 8 pytest et un test de
+fumée du site de démonstration (10 vérifications), verts en CI.
+
+## Coût de possession (option A : éditeur complet)
+
+- **React imposé : 18** (`>=17 <19`) — bundlé dans le composant,
+  l'hôte n'est pas contraint ; mais pas de React 19 tant que KIE ne
+  bouge pas.
+- **Tailles livrées** : JS 11,3 Mo (2,72 Mo gzip), CSS 2,2 Mo
+  (655 ko gzip), roue Python 8,9 Mo. Embarqué : PatternFly 5,
+  reactflow 11, Monaco (FEEL), elkjs, moment, immer, zustand.
+- **Cadence des versions KIE** : 2 versions npm à ce jour
+  (10.1.0 → 10.2.0, neuf mois et demi d'écart). Churn faible — peu
+  de montées à absorber — mais corrections amont lentes.
+- **Ce qui risque de casser à chaque montée de version** (gardé par
+  tests) : les imports profonds (`dist/…`, pas d'`exports` map), la
+  mutation interne `addStandaloneNode`, le sélecteur du bouton
+  « Back to Diagram », le préfixe CSS `.pf-v5-*` (une montée
+  PatternFly 6 casserait la feuille de portails ET le mapping de
+  thème), le gel immer des modèles émis.
+- **Divers** : bundler obligatoire (dist ESM sans extensions),
+  `DOMParser` requis même pour parser (tests en navigateur), console
+  bavarde (« ID RANDOMIZER » à chaque ouverture).
+
+## Le plan B, essayé (table KIE seule + DRD maison)
+
+Essai réel (`test/browser/plan-b.spec.js`, vert en CI) :
+`@kie-tools/boxed-expression-component` monté **seul**, sans
+DmnEditor ni reactflow, avec la table « Remise accordée » du fichier
+d'exemple. **Il tient debout** : une trentaine de lignes d'hôte
+React (expression + onExpressionChange + largeurs), la table se rend
+avec ses règles et sa politique de résultat.
+
+- **Taille mesurée** : JS 6,2 Mo (1,37 Mo gzip) — la moitié de
+  l'option A — mais CSS 2,0 Mo quasi identique : PatternFly et
+  Monaco restent.
+- **Ce que le plan B abandonne** : tout le DRD de KIE — à
+  reconstruire en React Flow (nœuds DMN, exigences, aller-retour
+  DMNDI, auto-layout, sélection/clavier), plusieurs semaines de
+  travail et la partie la plus riche de l'éditeur ; les panneaux
+  Propriétés / Data types / Included models ; les évolutions
+  gratuites de l'éditeur amont.
+- **Ce que le plan B n'améliore PAS** : le rendu personnalisé de
+  cellule reste impossible — `BoxedExpressionEditor` n'expose pas
+  plus le mécanisme interne que `DmnEditor`. (Descendre encore d'un
+  étage, sur BeeTable directement, le rendrait accessible, au prix
+  de réécrire l'orchestration de la table sur une API encore plus
+  interne.)
+- **Ce qu'il gagnerait** : un DRD entièrement à notre main (drag
+  natif depuis la palette hôte, nœuds thémables, interactions
+  Ossie-studio sans contournement).
+
+## Recommandation
+
+**Option A — l'éditeur complet enveloppé : recommandée.** L'étude a
+levé les inconnues une à une et tout le chemin critique est prouvé
+par des tests ; les contournements restants sont petits, localisés
+et gardés. Ce qu'on accepte en la choisissant : pas de rendu
+personnalisé de cellule (à ne pas promettre dans Ossie-studio, ou à
+porter en PR amont chez Apache KIE), une pose d'objets programmatique
+(pas de drag natif), des nœuds non thémables en profondeur, 11 Mo de
+JS, et deux contournements à surveiller aux montées de version.
+
+**Option B — table seule + DRD maison : ne la prendre que si le DRD
+de KIE devient bloquant** (UX de pose, thème profond des nœuds,
+interactions spécifiques). Elle coûte l'essentiel de la valeur
+(reconstruire DRD + DMNDI), ne débloque pas le rendu de cellule, et
+garde quand même 6 Mo de JS et le CSS PatternFly.
+
+**Option C — renoncer** : plus d'édition DMN dans Ossie-studio ;
+au vu des résultats, rien dans l'étude ne la justifie.
+
+## Estimation grossière de l'epic suivant (option A)
+
+« Contrat complet et paquet PyPI, comme urban-bpmn » : stabiliser le
+contrat (événements fins, lecture seule, erreurs typées, API gelée)
+2–4 j ; tests de garde des contournements et montée 10.x simulée
+1–2 j ; publication PyPI + versioning + workflow `publish.yml` ~1 j ;
+finitions thème / i18n / accessibilité 1–2 j. **Ordre de grandeur :
+une à deux semaines**, sans inconnue de faisabilité restante.
+
+---
+
+# Annexes — constats détaillés par ticket
+
 # Faisabilité — éditeur DMN d'Apache KIE hors de son environnement
 
 Constats du ticket « Socle : l'éditeur DMN d'Apache KIE ouvre et
-réenregistre un fichier DMN » (30 novembre 2026). Ce document est
-repris par le ticket « Rapport de faisabilité et recommandation ».
+réenregistre un fichier DMN » (30 novembre 2026).
 
 ## Verdict du socle
 
