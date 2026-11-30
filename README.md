@@ -46,6 +46,26 @@ et livré en **paquet Python** servi depuis FastAPI / Starlette.
   </script>
   ```
 
+## Le geste d'enregistrement (côté hôte)
+
+Pas de bouton « Enregistrer » dans le composant : la persistance
+appartient à l'hôte. À chaque modification, il récupère tout ce que
+sa galerie affichera sans rouvrir l'éditeur :
+
+```js
+editor.addEventListener("urban-dmn-change", async () => {
+  const xml = editor.getXml();          // le fichier .dmn
+  const svg = await editor.getDiagramSvg();  // la vignette
+  const resume = editor.getSummary();   // compteurs + références
+  // → l'hôte écrit les trois dans son brouillon
+});
+```
+
+`getSummary()` rend `{ decisions, donneesEntree, sourcesAutorite,
+bkm, references }`. Pour créer un fichier neuf avant d'ouvrir
+l'éditeur : `UrbanDmnElement.emptyXml({ name, namespace })` rend un
+DMN minimal valide.
+
 ## Isolation et thème
 
 Le composant rend l'éditeur dans un **Shadow DOM** : ses 2,2 Mo de

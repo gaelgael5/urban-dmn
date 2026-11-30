@@ -35,6 +35,9 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Smoke-test the published package on a blank page
+        run: node scripts/smoke-package.mjs dist
+
       - name: Build the demonstration site
         run: npx vite build --config site/vite.config.js
 

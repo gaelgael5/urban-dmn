@@ -5,13 +5,28 @@
  * l'URL de base des fichiers d'exemple.
  */
 
-/** Catalogue factice de l'hôte. */
+/** Catalogue factice de l'hôte, avec le style sémantique de chaque
+ * type d'objet (la maquette de coloration). */
 const CATALOGUE = [
-  { cle: 'OBJ-CLIENT', type: 'business-object', nom: 'Client' },
+  {
+    cle: 'OBJ-CLIENT', type: 'business-object', nom: 'Client',
+    style: { fond: '#dbe7f6', trait: '#2d5f9e' }
+  },
   {
     cle: 'CON-POLITIQUE-COMMERCIALE', type: 'constraint',
-    nom: 'Politique commerciale', kind: 'knowledgeSource'
+    nom: 'Politique commerciale', kind: 'knowledgeSource',
+    style: { fond: '#f7ecd7', trait: '#c9a227' }
   }
+];
+
+/** Palette de la maquette, appliquée au fichier « Remise accordée »
+ * (les couleurs partent dans le DMNDI du fichier ; le pointillé du
+ * « non rattaché » est une présentation locale). */
+const PALETTE_REMISE = [
+  [ '_remise', { fond: '#e9f2f1', trait: '#0f5c55' } ],
+  [ '_politique', { fond: '#f7ecd7', trait: '#c9a227' } ],
+  [ '_montant', { fond: '#fdf0e3', trait: '#e08a3c', traitStyle: 'dotted' } ],
+  [ '_client', { fond: '#dbe7f6', trait: '#2d5f9e' } ]
 ];
 
 export function wire(mod, { fixturesBase = './' } = {}) {
@@ -33,7 +48,19 @@ export function wire(mod, { fixturesBase = './' } = {}) {
 
   principal.delegates = {
     resolveObjectName: ({ cle }) =>
-      CATALOGUE.find((o) => o.cle === cle)?.nom
+      CATALOGUE.find((o) => o.cle === cle)?.nom,
+    resolveNodeStyle: ({ cle }) =>
+      CATALOGUE.find((o) => o.cle === cle)?.style,
+    // choix d'objet simulé : un vrai hôte ouvrirait ici sa fenêtre
+    // de sélection ; la démo propose l'objet du bon genre
+    attach: async ({ kind, reference }) => {
+      const objet = CATALOGUE.find((o) =>
+        (o.kind ?? 'inputData') === kind && o.cle !== reference?.cle);
+      dire(objet
+        ? `Choix simulé : rattaché à « ${ objet.nom } » (${ objet.cle }).`
+        : 'Choix simulé : aucun objet de ce genre au catalogue.');
+      return objet ?? null;
+    }
   };
 
   const outils = document.getElementById('objets-hote');
@@ -57,6 +84,19 @@ export function wire(mod, { fixturesBase = './' } = {}) {
     outils.appendChild(bouton);
   }
 
+  /* ---- sélection : la property grid, c'est l'hôte ---- */
+
+  const selectionInfo = document.getElementById('selection-info');
+  principal.addEventListener('urban-dmn-selection', (event) => {
+    const selection = event.detail.selection;
+    selectionInfo.textContent = selection.length === 0
+      ? 'Rien de sélectionné.'
+      : selection.map((s) =>
+        `${ s.nom || s.elementId } (${ s.nature })`
+        + (s.reference ? ` → ${ s.reference.cle }` : ' — non rattaché')
+      ).join(' ; ');
+  });
+
   /* ---- panneau XML ---- */
 
   const rafraichirXml = () => {
@@ -68,14 +108,29 @@ export function wire(mod, { fixturesBase = './' } = {}) {
     }
   };
 
-  document.getElementById('telecharger').addEventListener('click', () => {
-    const blob = new Blob([ dernierXml ], { type: 'application/xml' });
+  const telechargerBlob = (contenu, type, nomFichier) => {
+    const blob = new Blob([ contenu ], { type });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'modele.dmn';
+    a.download = nomFichier;
     a.click();
     URL.revokeObjectURL(a.href);
-  });
+  };
+
+  document.getElementById('telecharger').addEventListener('click', () =>
+    telechargerBlob(dernierXml, 'application/xml', 'modele.dmn'));
+
+  // la vignette : le SVG du schéma, fourni par le composant à
+  // l'enregistrement (c'est ce qu'Ossie range à côté du .dmn)
+  document.getElementById('telecharger-svg').addEventListener('click',
+    async () => {
+      try {
+        telechargerBlob(await principal.getDiagramSvg(),
+          'image/svg+xml', 'vignette.svg');
+      } catch (e) {
+        dire(String(e.message ?? e), true);
+      }
+    });
 
   /* ---- synchronisation des deux instances (vue côte à côte) ---- */
 
@@ -119,6 +174,17 @@ export function wire(mod, { fixturesBase = './' } = {}) {
   const chargerExemple = async (fichier) => {
     const reponse = await fetch(fixturesBase + fichier);
     ouvrir(await reponse.text());
+    if (fichier === 'remise-accordee.dmn') {
+      // coloration sémantique de la maquette
+      for (const [ id, style ] of PALETTE_REMISE) {
+        try {
+          principal.setNodeStyle(id, style);
+        } catch {
+          /* élément absent : fichier modifié, tant pis */
+        }
+      }
+      rafraichirXml();
+    }
   };
 
   document.getElementById('exemple-remise').addEventListener('click',
@@ -179,6 +245,31 @@ export function wire(mod, { fixturesBase = './' } = {}) {
       }
     });
   }
+
+  /* ---- indicateur de vue : le sélecteur suit l'éditeur ---- */
+
+  principal.addEventListener('urban-dmn-view', (event) => {
+    if (vue === 'cote-a-cote') {
+      return; // en côte à côte, le sélecteur décrit la disposition
+    }
+    vue = event.detail.vue === 'table' ? 'table' : 'schema';
+    for (const bouton of document.querySelectorAll('[data-vue]')) {
+      bouton.classList.toggle('actif', bouton.dataset.vue === vue);
+    }
+  });
+
+  /* ---- lecture seule ---- */
+
+  const basculeLectureSeule =
+    document.getElementById('bascule-lecture-seule');
+  basculeLectureSeule.addEventListener('click', () => {
+    const prochain = !principal.readOnly;
+    principal.readOnly = prochain;
+    secondaire.readOnly = prochain;
+    basculeLectureSeule.textContent =
+      'Lecture seule : ' + (prochain ? 'oui' : 'non');
+    basculeLectureSeule.classList.toggle('actif', prochain);
+  });
 
   /* ---- démarrage ---- */
 

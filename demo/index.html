@@ -28,6 +28,9 @@
       <button data-theme="kie" class="actif">KIE</button>
       <button data-theme="ossie">Ossie</button>
     </div>
+    <div class="groupe" role="group" aria-label="Mode">
+      <button id="bascule-lecture-seule">Lecture seule : non</button>
+    </div>
   </header>
   <div id="message"></div>
   <main>
@@ -37,6 +40,8 @@
         une référence <code>urban:reference</code> visible dans le
         XML.</p>
       <div id="objets-hote"></div>
+      <h2 style="margin-top:14px">Sélection</h2>
+      <p class="note" id="selection-info">Rien de sélectionné.</p>
     </aside>
     <section class="editeurs">
       <div class="cadre">
@@ -52,6 +57,7 @@
       <div class="barre">
         <h2>XML courant</h2>
         <button id="telecharger">Télécharger</button>
+        <button id="telecharger-svg">SVG</button>
       </div>
       <pre id="xml-courant"></pre>
     </aside>
