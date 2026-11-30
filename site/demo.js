@@ -85,14 +85,29 @@ export function wire(mod, { fixturesBase = './' } = {}) {
     }
   };
 
-  document.getElementById('telecharger').addEventListener('click', () => {
-    const blob = new Blob([ dernierXml ], { type: 'application/xml' });
+  const telechargerBlob = (contenu, type, nomFichier) => {
+    const blob = new Blob([ contenu ], { type });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'modele.dmn';
+    a.download = nomFichier;
     a.click();
     URL.revokeObjectURL(a.href);
-  });
+  };
+
+  document.getElementById('telecharger').addEventListener('click', () =>
+    telechargerBlob(dernierXml, 'application/xml', 'modele.dmn'));
+
+  // la vignette : le SVG du schéma, fourni par le composant à
+  // l'enregistrement (c'est ce qu'Ossie range à côté du .dmn)
+  document.getElementById('telecharger-svg').addEventListener('click',
+    async () => {
+      try {
+        telechargerBlob(await principal.getDiagramSvg(),
+          'image/svg+xml', 'vignette.svg');
+      } catch (e) {
+        dire(String(e.message ?? e), true);
+      }
+    });
 
   /* ---- synchronisation des deux instances (vue côte à côte) ---- */
 

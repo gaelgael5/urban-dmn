@@ -25,7 +25,8 @@ import {
   type SetXmlOptions,
   type UrbanDmnApi,
   type UrbanDmnDelegates,
-  type UrbanDmnNodeStyle
+  type UrbanDmnNodeStyle,
+  type UrbanDmnSummary
 } from '../contract/types.ts';
 import {
   listReferences, refreshNames, setReferenceOn
@@ -279,6 +280,69 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
         elementId: String(element['@_id']),
         nom: String(element['@_name'] ?? '')
       }));
+  }
+
+  /**
+   * Le schéma courant en SVG (la vignette de la galerie), produit
+   * par l'éditeur embarqué.
+   */
+  async getDiagramSvg(): Promise<string> {
+    this.#openState();
+    // l'éditeur rend undefined tant que son instance reactflow
+    // n'est pas enregistrée (course au montage) : on insiste
+    for (let attempt = 0; attempt < 300; attempt += 1) {
+      const svg = await this.#editorRef.current?.getDiagramSvg();
+      if (svg) {
+        return svg;
+      }
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    throw new Error('L’éditeur n’a pas produit de SVG.');
+  }
+
+  /**
+   * Résumé du modèle ouvert, pour les cartes de galerie de l'hôte
+   * (compteurs + références) — l'hôte ne parse jamais de DMN.
+   */
+  getSummary(): UrbanDmnSummary {
+    const state = this.#openState();
+    const elements = state.model.definitions.drgElement ?? [];
+    const count = (kind: string) =>
+      elements.filter((e) => e.__$$element === kind).length;
+    return {
+      decisions: count('decision'),
+      donneesEntree: count('inputData'),
+      sourcesAutorite: count('knowledgeSource'),
+      bkm: count('businessKnowledgeModel'),
+      references: this.references()
+    };
+  }
+
+  /**
+   * Un DMN minimal valide, prêt pour `setXml` : ce que l'hôte écrit
+   * dans le fichier qu'il vient de créer, avant d'ouvrir l'éditeur.
+   */
+  static emptyXml(options?: { name?: string; namespace?: string }): string {
+    const esc = (value: string) =>
+      value.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/"/g, '&quot;');
+    const uuid = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID()
+      : String(Date.now());
+    const name = esc(options?.name ?? 'Nouvelle décision');
+    const namespace = esc(
+      options?.namespace ?? 'https://urban-dmn.example/' + uuid);
+    return '<?xml version="1.0" encoding="UTF-8"?>\n'
+      + '<definitions'
+      + ' xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/"'
+      + ' xmlns:dmndi="https://www.omg.org/spec/DMN/20230324/DMNDI/"'
+      + ' xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/"'
+      + ' xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/"'
+      + ` id="_${ uuid }" name="${ name }" namespace="${ namespace }">\n`
+      + `  <dmndi:DMNDI>\n`
+      + `    <dmndi:DMNDiagram id="_${ uuid }-drd" />\n`
+      + `  </dmndi:DMNDI>\n`
+      + '</definitions>\n';
   }
 
   refreshReferencedNames(objects: ReadonlyArray<HostObject>): number {

@@ -72,6 +72,15 @@ export interface AddReferencedNodeOptions extends HostObjectRef {
   style?: UrbanDmnNodeStyle;
 }
 
+/** Summary of the open model (`UrbanDmnApi.getSummary`). */
+export interface UrbanDmnSummary {
+  decisions: number;
+  donneesEntree: number;
+  sourcesAutorite: number;
+  bkm: number;
+  references: ReferenceEntry[];
+}
+
 /** A reference as reported by `UrbanDmnApi.references`. */
 export interface ReferenceEntry extends HostObjectRef {
   /** Id of the DMN element carrying the reference. */
@@ -115,6 +124,18 @@ export interface UrbanDmnApi {
 
   /** Every host reference carried by the open model. */
   references(): ReferenceEntry[];
+
+  /**
+   * The current diagram as an SVG image (the gallery thumbnail),
+   * produced by the embedded editor. Rejects when no model is open.
+   */
+  getDiagramSvg(): Promise<string>;
+
+  /**
+   * A light summary of the open model, for gallery cards — the host
+   * never parses DMN itself. Throws when no model is open.
+   */
+  getSummary(): UrbanDmnSummary;
 
   /**
    * Renames the elements attached to the given host objects —
