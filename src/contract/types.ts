@@ -92,6 +92,23 @@ export interface ReferenceEntry extends HostObjectRef {
 /** Name of the event fired after each (debounced) model edit. */
 export const CHANGE_EVENT = 'urban-dmn-change';
 
+/**
+ * Name of the event fired when the diagram selection changes. Its
+ * detail is `{ selection: SelectedElement[] }`; an empty list is a
+ * deselection. The host feeds its own property grid from it.
+ */
+export const SELECTION_EVENT = 'urban-dmn-selection';
+
+/** One selected diagram element, as reported to the host. */
+export interface SelectedElement {
+  elementId: string;
+  /** DMN nature: decision, inputData, knowledgeSource, bkm… */
+  nature: string;
+  nom: string;
+  /** The host reference carried by the element, if any. */
+  reference?: HostObjectRef;
+}
+
 /** Options of `UrbanDmnApi.setXml`. */
 export interface SetXmlOptions {
   /**
@@ -113,6 +130,16 @@ export interface UrbanDmnApi {
 
   /** Host delegates (see `UrbanDmnDelegates`). */
   delegates: UrbanDmnDelegates;
+
+  /** The diagram elements currently selected. */
+  readonly selection: SelectedElement[];
+
+  /**
+   * Hides the editor's own properties panel (button and drawer):
+   * the host's property grid is then the only one. Also settable
+   * with the `hide-properties-panel` attribute.
+   */
+  hidePropertiesPanel: boolean;
 
   /**
    * Creates an Input Data (or Knowledge Source) attached to a host

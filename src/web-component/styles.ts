@@ -252,6 +252,13 @@ const THEME_CSS = `
   line-height: 1.5;
 }
 
+/* L'hôte gère sa propre property grid : sur demande, le panneau de
+ * propriétés interne de l'éditeur disparaît (bouton et tiroir). */
+.urban-dmn-no-properties .kie-dmn-editor--properties-panel-toggle-button,
+.urban-dmn-no-properties .pf-v5-c-drawer__panel {
+  display: none;
+}
+
 .urban-dmn-message {
   font-family: inherit;
   padding: 1rem;

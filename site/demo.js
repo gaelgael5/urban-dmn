@@ -74,6 +74,19 @@ export function wire(mod, { fixturesBase = './' } = {}) {
     outils.appendChild(bouton);
   }
 
+  /* ---- sélection : la property grid, c'est l'hôte ---- */
+
+  const selectionInfo = document.getElementById('selection-info');
+  principal.addEventListener('urban-dmn-selection', (event) => {
+    const selection = event.detail.selection;
+    selectionInfo.textContent = selection.length === 0
+      ? 'Rien de sélectionné.'
+      : selection.map((s) =>
+        `${ s.nom || s.elementId } (${ s.nature })`
+        + (s.reference ? ` → ${ s.reference.cle }` : ' — non rattaché')
+      ).join(' ; ');
+  });
+
   /* ---- panneau XML ---- */
 
   const rafraichirXml = () => {

@@ -19,6 +19,8 @@ import {
 } from '@kie-tools/dmn-editor/dist/diagram/nodes/NodeTypes';
 import {
   CHANGE_EVENT,
+  SELECTION_EVENT,
+  type SelectedElement,
   type AddReferencedNodeOptions,
   type HostObject,
   type ReferenceEntry,
@@ -29,7 +31,7 @@ import {
   type UrbanDmnSummary
 } from '../contract/types.ts';
 import {
-  listReferences, refreshNames, setReferenceOn
+  listReferences, referenceOf, refreshNames, setReferenceOn
 } from '../references.ts';
 import {
   dmndiStyleOf, setDmndiStyleOn, shapeOf, strokeStylesCss
@@ -105,6 +107,9 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   /** Styles de trait (présentation seule, hors fichier). */
   #strokeStyles = new Map<string, 'dashed' | 'dotted'>();
   #strokeSheet = new CSSStyleSheet();
+  #selectionObserver: MutationObserver | null = null;
+  #lastSelectionIds = '';
+  #hidePropertiesPanel = false;
 
   constructor() {
     super();
@@ -121,14 +126,38 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       [ editorStyleSheet(), componentStyleSheet(), this.#strokeSheet ];
   }
 
+  static get observedAttributes(): string[] {
+    return [ 'hide-properties-panel' ];
+  }
+
+  attributeChangedCallback(name: string): void {
+    if (name === 'hide-properties-panel') {
+      this.hidePropertiesPanel = this.hasAttribute('hide-properties-panel');
+    }
+  }
+
   connectedCallback(): void {
     if (!this.#root) {
       this.#root = createRoot(this.#container);
     }
     this.#render();
+
+    // la sélection du DRD se lit sur les nœuds reactflow (classe
+    // `selected`, attribut data-id) : seul point d'observation
+    // stable sans modifier KIE
+    this.#selectionObserver = new MutationObserver(
+      () => this.#emitSelectionIfChanged());
+    this.#selectionObserver.observe(this.#container, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: [ 'class' ]
+    });
   }
 
   disconnectedCallback(): void {
+    this.#selectionObserver?.disconnect();
+    this.#selectionObserver = null;
     this.#root?.unmount();
     this.#root = null;
   }
@@ -161,6 +190,60 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       throw new Error('No DMN model is open.');
     }
     return this.#state.marshaller.builder.build(this.#state.model);
+  }
+
+  /** Les éléments du schéma actuellement sélectionnés. */
+  get selection(): SelectedElement[] {
+    if (this.#state.kind !== 'open') {
+      return [];
+    }
+    const definitions = this.#state.model.definitions;
+    const out: SelectedElement[] = [];
+    for (const node of this.#shadow.querySelectorAll(
+      '.react-flow__node.selected')) {
+      const raw = node.getAttribute('data-id') ?? '';
+      const elementId = raw.startsWith('#') ? raw.slice(1) : raw;
+      const pools = [
+        ...(definitions.drgElement ?? []),
+        ...(definitions.artifact ?? [])
+      ];
+      const element = pools.find(
+        (e) => e['@_id'] === elementId);
+      out.push({
+        elementId,
+        nature: String(element?.__$$element ?? 'unknown'),
+        nom: String(
+          (element && '@_name' in element ? element['@_name'] : '')
+          ?? ''),
+        reference: element
+          ? referenceOf(definitions, element) ?? undefined
+          : undefined
+      });
+    }
+    return out;
+  }
+
+  /** Cache le panneau de propriétés interne de l'éditeur. */
+  get hidePropertiesPanel(): boolean {
+    return this.#hidePropertiesPanel;
+  }
+
+  set hidePropertiesPanel(value: boolean) {
+    this.#hidePropertiesPanel = Boolean(value);
+    this.#container.classList.toggle(
+      'urban-dmn-no-properties', this.#hidePropertiesPanel);
+  }
+
+  #emitSelectionIfChanged(): void {
+    const selection = this.selection;
+    const ids = selection.map((s) => s.elementId).sort().join('|');
+    if (ids === this.#lastSelectionIds) {
+      return;
+    }
+    this.#lastSelectionIds = ids;
+    this.dispatchEvent(new CustomEvent(SELECTION_EVENT, {
+      detail: { selection }
+    }));
   }
 
   get delegates(): UrbanDmnDelegates {
