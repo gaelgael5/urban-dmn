@@ -244,10 +244,53 @@ exigence du produit.**
   d'origine est conservée à l'enregistrement (testé, critère 3 du
   ticket).
 
+---
+
+# Ticket « Site web de démonstration »
+
+Deux livraisons du même contenu : page statique (GitHub Pages,
+`site/`, composant embarqué dans le bundle avec `provideEditorCss`)
+et application FastAPI (`demo/`, composant servi par
+`urban_dmn.mount` — le chemin d'intégration réel). Vérifié par un
+test de fumée navigateur (`scripts/smoke-site.mjs`, joué en CI).
+
+## Les vues (dont la vue côte à côte)
+
+- **Table seule** : `openDecisionTable()` — la ref `DmnEditorRef`
+  expose `openBoxedExpressionEditor(nodeId)` (API prévue). Notre
+  défaut : la première décision qui porte une table de décision.
+- **Retour au schéma** : **aucune API KIE** ; `closeDecisionTable()`
+  clique le contrôle « Back to Diagram » de l'éditeur
+  (`.kie-dmn-editor--boxed-expression-back`) — contournement DOM,
+  fragile à une montée de version (couvert par test).
+- **Côte à côte (schéma + table), la vue voulue pour Ossie-studio :
+  faisable** — un seul éditeur KIE ne montre qu'une vue à la fois,
+  donc **deux instances `<urban-dmn>` sur le même XML**,
+  synchronisées par l'événement de modification (garde d'égalité
+  des XML, pas de ping-pong constaté), la seconde ouverte sur la
+  table. Coût : double rendu (~2 × le DOM de l'éditeur) ; resynchro
+  = `setXml` + réouverture de la table sur l'instance cible, avec
+  réinitialisation de sa vue (acceptable en démo, à lisser pour
+  Ossie-studio).
+
+## Déploiement (standard dev-deploy.sh)
+
+Application proportionnée du standard globals à une stack sans
+état : shim `dev-deploy.sh` → logique unique
+`scripts/deploy-demo.sh` (pull + ré-exécution si le dépôt change,
+complétion du `.env` sans écrasement, build/up compose, smoke
+`/health`, déclaration d'exposition en hook best-effort). Écarts
+consignés dans le script : pas d'`install.sh`/CA, pas de projet
+annexes, pas de `--resetdb` (aucune donnée). Le build Docker
+(multi-étages node → roue → runtime, roue **installée** et servie
+par `mount`, jamais copiée) reste à valider sur une machine de test
+— pas de démon Docker exploitable avec le proxy de ce bac à sable.
+
 ## Reste à vérifier (tickets suivants)
 
-- Monaco (édition FEEL) dans le shadow root, en conditions réelles.
-- Démonstration des points faisables sur le site de démonstration
-  (boîte à outils cliquable, délégué, noms à jour).
-- Ouverture de la table de décision (boxed expressions) en conditions
-  réelles sur le site de démonstration.
+- Monaco (édition FEEL au clic dans une cellule) dans le shadow
+  root : la table s'affiche et s'édite au niveau structure, la
+  saisie FEEL n'a pas été automatisée — à vérifier à la main sur le
+  site déployé.
+- Déploiement effectif de l'application FastAPI sur une machine de
+  test (dev-deploy.sh de bout en bout).

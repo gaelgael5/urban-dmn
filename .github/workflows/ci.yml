@@ -35,6 +35,12 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Build the demonstration site
+        run: npx vite build --config site/vite.config.js
+
+      - name: Smoke-test the demonstration site
+        run: node scripts/smoke-site.mjs dist-site
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

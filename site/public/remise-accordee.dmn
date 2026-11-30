@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/"
+             xmlns:dmndi="https://www.omg.org/spec/DMN/20230324/DMNDI/"
+             xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/"
+             xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/"
+             id="_remise-accordee"
+             name="Remise accordée"
+             namespace="https://urban-dmn.example/remise-accordee">
+  <inputData id="_client" name="Client">
+    <variable id="_client-var" name="Client" typeRef="Any" />
+  </inputData>
+  <inputData id="_montant" name="Montant commande">
+    <variable id="_montant-var" name="Montant commande" typeRef="number" />
+  </inputData>
+  <knowledgeSource id="_politique" name="Politique commerciale" />
+  <decision id="_categorie" name="Catégorie client">
+    <variable id="_categorie-var" name="Catégorie client" typeRef="string" />
+    <informationRequirement id="_ir-client">
+      <requiredInput href="#_client" />
+    </informationRequirement>
+    <literalExpression id="_categorie-expr">
+      <text>Client.categorie</text>
+    </literalExpression>
+  </decision>
+  <decision id="_remise" name="Remise accordée">
+    <variable id="_remise-var" name="Remise accordée" typeRef="number" />
+    <informationRequirement id="_ir-categorie">
+      <requiredDecision href="#_categorie" />
+    </informationRequirement>
+    <informationRequirement id="_ir-montant">
+      <requiredInput href="#_montant" />
+    </informationRequirement>
+    <authorityRequirement id="_ar-politique">
+      <requiredAuthority href="#_politique" />
+    </authorityRequirement>
+    <decisionTable id="_remise-table" hitPolicy="UNIQUE" label="Remise accordée">
+      <input id="_remise-in-categorie" label="Catégorie client">
+        <inputExpression id="_remise-in-categorie-expr" typeRef="string">
+          <text>Catégorie client</text>
+        </inputExpression>
+      </input>
+      <input id="_remise-in-montant" label="Montant commande">
+        <inputExpression id="_remise-in-montant-expr" typeRef="number">
+          <text>Montant commande</text>
+        </inputExpression>
+      </input>
+      <output id="_remise-out" label="Remise" typeRef="number" />
+      <rule id="_remise-r1">
+        <inputEntry id="_remise-r1-c"><text>"Pro"</text></inputEntry>
+        <inputEntry id="_remise-r1-m"><text>&gt;= 1000</text></inputEntry>
+        <outputEntry id="_remise-r1-o"><text>0.10</text></outputEntry>
+      </rule>
+      <rule id="_remise-r2">
+        <inputEntry id="_remise-r2-c"><text>"Pro"</text></inputEntry>
+        <inputEntry id="_remise-r2-m"><text>&lt; 1000</text></inputEntry>
+        <outputEntry id="_remise-r2-o"><text>0.05</text></outputEntry>
+      </rule>
+      <rule id="_remise-r3">
+        <inputEntry id="_remise-r3-c"><text>"Partenaire"</text></inputEntry>
+        <inputEntry id="_remise-r3-m"><text>-</text></inputEntry>
+        <outputEntry id="_remise-r3-o"><text>0.08</text></outputEntry>
+      </rule>
+      <rule id="_remise-r4">
+        <inputEntry id="_remise-r4-c"><text>"Particulier"</text></inputEntry>
+        <inputEntry id="_remise-r4-m"><text>-</text></inputEntry>
+        <outputEntry id="_remise-r4-o"><text>0</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <dmndi:DMNDI>
+    <dmndi:DMNDiagram id="_remise-diagram" name="Remise accordée — DRD">
+      <dmndi:DMNShape id="_shape-remise" dmnElementRef="_remise">
+        <dc:Bounds x="300" y="40" width="180" height="80" />
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="_shape-categorie" dmnElementRef="_categorie">
+        <dc:Bounds x="140" y="220" width="180" height="80" />
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="_shape-montant" dmnElementRef="_montant">
+        <dc:Bounds x="480" y="220" width="180" height="80" />
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="_shape-client" dmnElementRef="_client">
+        <dc:Bounds x="140" y="400" width="180" height="80" />
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="_shape-politique" dmnElementRef="_politique">
+        <dc:Bounds x="640" y="40" width="180" height="80" />
+      </dmndi:DMNShape>
+      <dmndi:DMNEdge id="_edge-ir-categorie" dmnElementRef="_ir-categorie">
+        <di:waypoint x="230" y="220" />
+        <di:waypoint x="360" y="120" />
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="_edge-ir-montant" dmnElementRef="_ir-montant">
+        <di:waypoint x="570" y="220" />
+        <di:waypoint x="420" y="120" />
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="_edge-ir-client" dmnElementRef="_ir-client">
+        <di:waypoint x="230" y="400" />
+        <di:waypoint x="230" y="300" />
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="_edge-ar-politique" dmnElementRef="_ar-politique">
+        <di:waypoint x="640" y="80" />
+        <di:waypoint x="480" y="80" />
+      </dmndi:DMNEdge>
+    </dmndi:DMNDiagram>
+  </dmndi:DMNDI>
+</definitions>

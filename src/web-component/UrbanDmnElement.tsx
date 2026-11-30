@@ -1,6 +1,8 @@
 import * as React from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { DmnEditor } from '@kie-tools/dmn-editor/dist/DmnEditor';
+import {
+  DmnEditor, type DmnEditorRef
+} from '@kie-tools/dmn-editor/dist/DmnEditor';
 import {
   getMarshaller,
   type DmnLatestModel,
@@ -41,6 +43,8 @@ type State =
 function View(props: {
   state: State;
   onModelChange: (model: Normalized<DmnLatestModel>) => void;
+  editorRef: React.Ref<DmnEditorRef>;
+  onOpenedNodeChange: (nodeId: string | undefined) => void;
 }) {
   const { state } = props;
 
@@ -64,9 +68,11 @@ function View(props: {
 
   return (
     <DmnEditor
+      ref={props.editorRef}
       model={state.model}
       originalVersion={state.marshaller.originalVersion}
       onModelChange={props.onModelChange}
+      onOpenedBoxedExpressionEditorNodeChange={props.onOpenedNodeChange}
       locale="en"
     />
   );
@@ -88,6 +94,9 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   #root: Root | null = null;
   #state: State = { kind: 'empty' };
   #delegates: UrbanDmnDelegates = {};
+  #editorRef: React.RefObject<DmnEditorRef> =
+    React.createRef<DmnEditorRef>();
+  #openedNodeId: string | undefined;
 
   constructor() {
     super();
@@ -212,6 +221,50 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       (model) => refreshNames(model.definitions, objects));
   }
 
+  /**
+   * Opens the boxed expression (decision table…) of a decision —
+   * `nodeId` defaults to the model's first decision. The editor may
+   * still be mounting (right after `setXml`), so the call retries
+   * over a few frames; the returned promise resolves with the node
+   * id once the view is open.
+   */
+  async openDecisionTable(nodeId?: string): Promise<string> {
+    const state = this.#openState();
+    const decisions = (state.model.definitions.drgElement ?? []).filter(
+      (e) => e.__$$element === 'decision');
+    const id = nodeId
+      ?? (decisions.find(
+        (d) => d.expression?.__$$element === 'decisionTable')
+        ?? decisions[0])?.['@_id'];
+    if (!id) {
+      throw new Error('The model has no decision.');
+    }
+    for (let attempt = 0; attempt < 60; attempt += 1) {
+      if (this.#editorRef.current) {
+        this.#editorRef.current.openBoxedExpressionEditor(id);
+        return id;
+      }
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    throw new Error('The editor did not mount.');
+  }
+
+  /**
+   * Returns to the diagram view. KIE exposes no API for this: the
+   * editor's own "Back to Diagram" control is clicked (workaround,
+   * see docs/faisabilite.md). No-op when the diagram is shown.
+   */
+  closeDecisionTable(): void {
+    const back = this.#shadow.querySelector<HTMLElement>(
+      '.kie-dmn-editor--boxed-expression-back');
+    back?.click();
+  }
+
+  /** Id of the decision whose boxed expression is open, if any. */
+  get openedDecisionId(): string | undefined {
+    return this.#openedNodeId;
+  }
+
   get originalVersion(): string | undefined {
     return this.#state.kind === 'open'
       ? this.#state.marshaller.originalVersion
@@ -254,9 +307,18 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     this.dispatchEvent(new CustomEvent(CHANGE_EVENT));
   };
 
+  #onOpenedNodeChange = (nodeId: string | undefined): void => {
+    this.#openedNodeId = nodeId;
+  };
+
   #render(): void {
     this.#root?.render(
-      <View state={this.#state} onModelChange={this.#onModelChange} />
+      <View
+        state={this.#state}
+        onModelChange={this.#onModelChange}
+        editorRef={this.#editorRef}
+        onOpenedNodeChange={this.#onOpenedNodeChange}
+      />
     );
   }
 }

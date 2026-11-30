@@ -97,6 +97,19 @@ export interface UrbanDmnApi {
    */
   getXml(): string;
 
+  /**
+   * Opens the boxed expression (decision table…) of a decision —
+   * defaults to the model's first decision. Resolves with the id of
+   * the opened node.
+   */
+  openDecisionTable(nodeId?: string): Promise<string>;
+
+  /** Returns to the diagram view. */
+  closeDecisionTable(): void;
+
+  /** Id of the decision whose boxed expression is open, if any. */
+  readonly openedDecisionId: string | undefined;
+
   /** The DMN version of the file passed to `setXml`, if open. */
   readonly originalVersion: string | undefined;
 

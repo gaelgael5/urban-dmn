@@ -100,6 +100,35 @@ editor.setXml(xml, { referencedObjects: [
 editor.references();   // → [{ cle, type, elementId, nom }]
 ```
 
+## Démonstration
+
+Le même contenu de démonstration (décision « Remise accordée »,
+trois vues dont schéma + table côte à côte, deux thèmes, boîte à
+outils d'hôte factice, panneau XML) est livré deux fois :
+
+- **Page statique** (GitHub Pages) : `npm run build:site`, servie
+  depuis `dist-site/` — le composant est embarqué dans le bundle.
+- **Application FastAPI** (`demo/`) : la roue Python est installée
+  et `urban_dmn.mount` sert le composant — le chemin d'intégration
+  réel. En local :
+
+  ```bash
+  npm run build:python
+  PYTHONPATH=python python -m uvicorn demo.app:app
+  ```
+
+  Sur une machine de dev/test, déploiement par le script unique
+  idempotent :
+
+  ```bash
+  ./dev-deploy.sh [branche]
+  ```
+
+  (standard « Instance de dev/test » : pull + ré-exécution si le
+  dépôt change, `.env` complété sans écrasement, build/up Docker,
+  smoke `/health` ; port et nom de stack via `URBAN_DMN_DEV_PORT`
+  et `COMPOSE_PROJECT_NAME` dans `demo/.env`.)
+
 ## Développement
 
 ```bash

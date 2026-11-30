@@ -1,0 +1,186 @@
+/**
+ * Logique de la page de démonstration — partagée par les deux
+ * livraisons (page statique GitHub Pages, application FastAPI).
+ * Module sans dépendance : il reçoit le module urban-dmn (`mod`) et
+ * l'URL de base des fichiers d'exemple.
+ */
+
+/** Catalogue factice de l'hôte. */
+const CATALOGUE = [
+  { cle: 'OBJ-CLIENT', type: 'business-object', nom: 'Client' },
+  {
+    cle: 'CON-POLITIQUE-COMMERCIALE', type: 'constraint',
+    nom: 'Politique commerciale', kind: 'knowledgeSource'
+  }
+];
+
+export function wire(mod, { fixturesBase = './' } = {}) {
+  const principal = document.getElementById('editeur-principal');
+  const secondaire = document.getElementById('editeur-table');
+  const cadreSecondaire = document.getElementById('cadre-table');
+  const xmlPane = document.getElementById('xml-courant');
+  const message = document.getElementById('message');
+
+  let vue = 'schema';
+  let dernierXml = '';
+
+  const dire = (texte, erreur = false) => {
+    message.textContent = texte ?? '';
+    message.classList.toggle('erreur', erreur);
+  };
+
+  /* ---- hôte factice : délégué + boîte à outils ---- */
+
+  principal.delegates = {
+    resolveObjectName: ({ cle }) =>
+      CATALOGUE.find((o) => o.cle === cle)?.nom
+  };
+
+  const outils = document.getElementById('objets-hote');
+  for (const objet of CATALOGUE) {
+    const bouton = document.createElement('button');
+    bouton.className = 'objet-hote';
+    bouton.innerHTML = `${ objet.nom }<small>${ objet.cle }</small>`;
+    bouton.addEventListener('click', () => {
+      try {
+        principal.addReferencedNode({
+          cle: objet.cle,
+          type: objet.type,
+          kind: objet.kind,
+          position: { x: 60 + Math.random() * 120, y: 460 }
+        });
+        dire('');
+      } catch (e) {
+        dire(String(e.message ?? e), true);
+      }
+    });
+    outils.appendChild(bouton);
+  }
+
+  /* ---- panneau XML ---- */
+
+  const rafraichirXml = () => {
+    try {
+      dernierXml = principal.getXml();
+      xmlPane.textContent = dernierXml;
+    } catch {
+      xmlPane.textContent = '';
+    }
+  };
+
+  document.getElementById('telecharger').addEventListener('click', () => {
+    const blob = new Blob([ dernierXml ], { type: 'application/xml' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'modele.dmn';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  /* ---- synchronisation des deux instances (vue côte à côte) ---- */
+
+  const synchroniser = (source, cible) => {
+    source.addEventListener('urban-dmn-change', () => {
+      rafraichirXml();
+      if (vue !== 'cote-a-cote' || cible.hidden) {
+        return;
+      }
+      try {
+        const xml = source.getXml();
+        if (cible.getXml() !== xml) {
+          cible.setXml(xml);
+          if (cible === secondaire) {
+            void cible.openDecisionTable().catch(() => {});
+          }
+        }
+      } catch {
+        /* l'autre instance n'est pas encore ouverte */
+      }
+    });
+  };
+  synchroniser(principal, secondaire);
+  synchroniser(secondaire, principal);
+
+  /* ---- chargement des fichiers ---- */
+
+  const ouvrir = (xml) => {
+    principal.setXml(xml, {
+      referencedObjects: CATALOGUE.map(({ cle, nom }) => ({ cle, nom }))
+    });
+    if (principal.lastError) {
+      dire('Fichier illisible : ' + principal.lastError, true);
+    } else {
+      dire('');
+    }
+    appliquerVue();
+    rafraichirXml();
+  };
+
+  const chargerExemple = async (fichier) => {
+    const reponse = await fetch(fixturesBase + fichier);
+    ouvrir(await reponse.text());
+  };
+
+  document.getElementById('exemple-remise').addEventListener('click',
+    () => void chargerExemple('remise-accordee.dmn'));
+  document.getElementById('exemple-camunda').addEventListener('click',
+    () => void chargerExemple('camunda-dish.dmn'));
+
+  document.getElementById('fichier-local').addEventListener('change',
+    async (event) => {
+      const fichier = event.target.files?.[0];
+      if (fichier) {
+        ouvrir(await fichier.text());
+      }
+      event.target.value = '';
+    });
+
+  /* ---- vues : schéma, table, côte à côte ---- */
+
+  const appliquerVue = () => {
+    cadreSecondaire.hidden = vue !== 'cote-a-cote';
+    if (vue === 'table') {
+      void principal.openDecisionTable().catch(
+        (e) => dire(String(e.message ?? e), true));
+    } else {
+      principal.closeDecisionTable();
+    }
+    if (vue === 'cote-a-cote') {
+      try {
+        secondaire.setXml(principal.getXml());
+        void secondaire.openDecisionTable().catch(
+          (e) => dire('Vue côte à côte : ' + String(e.message ?? e), true));
+      } catch {
+        /* rien d'ouvert */
+      }
+    }
+    for (const bouton of document.querySelectorAll('[data-vue]')) {
+      bouton.classList.toggle('actif', bouton.dataset.vue === vue);
+    }
+  };
+
+  for (const bouton of document.querySelectorAll('[data-vue]')) {
+    bouton.addEventListener('click', () => {
+      vue = bouton.dataset.vue;
+      appliquerVue();
+    });
+  }
+
+  /* ---- thèmes ---- */
+
+  const THEMES = { kie: mod.KIE_THEME, ossie: mod.OSSIE_THEME };
+  for (const bouton of document.querySelectorAll('[data-theme]')) {
+    bouton.addEventListener('click', () => {
+      for (const cible of [ principal, secondaire ]) {
+        mod.applyTheme(cible, THEMES[bouton.dataset.theme]);
+      }
+      for (const autre of document.querySelectorAll('[data-theme]')) {
+        autre.classList.toggle('actif', autre === bouton);
+      }
+    });
+  }
+
+  /* ---- démarrage ---- */
+
+  void chargerExemple('remise-accordee.dmn');
+}

@@ -1,0 +1,175 @@
+/* Page de démonstration urban-dmn — styles de l'hôte.
+ * Volontairement indépendants du composant : la page a son propre
+ * univers visuel, le composant vit dans son Shadow DOM. */
+
+:root {
+  --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --bg: #f1f5f7;
+  --panel: #ffffff;
+  --border: #d3dde3;
+  --text: #0d1c26;
+  --muted: #4f626e;
+  --primary: #0f5c55;
+  --primary-fg: #ffffff;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font: 14px/1.5 var(--font-ui);
+  color: var(--text);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 14px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+
+header h1 { font-size: 16px; margin: 0 12px 0 0; }
+
+header .groupe {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+header .groupe > span:first-child {
+  color: var(--muted);
+  font-size: 12px;
+  margin-right: 2px;
+}
+
+button, label.bouton {
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+}
+
+button:hover, label.bouton:hover { border-color: var(--primary); }
+
+button.actif {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-fg);
+}
+
+main {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+aside.outils {
+  width: 220px;
+  flex: none;
+  padding: 12px;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  overflow: auto;
+}
+
+aside.outils h2 { font-size: 13px; margin: 0 0 4px; }
+
+aside.outils p.note { font-size: 12px; color: var(--muted); margin: 0 0 10px; }
+
+.objet-hote {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+}
+
+.objet-hote small { display: block; color: var(--muted); font-family: var(--mono); }
+
+section.editeurs {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  gap: 1px;
+  background: var(--border);
+}
+
+.cadre {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+}
+
+.cadre > .titre {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cadre urban-dmn { flex: 1; min-height: 0; }
+
+.cadre[hidden] { display: none; }
+
+aside.xml {
+  width: 340px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+}
+
+aside.xml .barre {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+aside.xml h2 { font-size: 13px; margin: 0; }
+
+aside.xml pre {
+  flex: 1;
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  font: 11px/1.45 var(--mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+#message {
+  padding: 6px 14px;
+  font-size: 13px;
+  background: #fff6e8;
+  border-bottom: 1px solid #e8d4ae;
+  color: #7a5614;
+}
+
+#message:empty { display: none; }
+
+#message.erreur { background: #fdecec; border-color: #e7b0b0; color: #8f1d1d; }
+
+@media (max-width: 1280px) {
+  aside.xml { width: 260px; }
+  aside.outils { width: 180px; }
+}

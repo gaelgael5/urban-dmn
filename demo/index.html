@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>urban-dmn — démonstration</title>
+  <link rel="stylesheet" href="/static/demo.css">
+</head>
+<body>
+  <header>
+    <h1>urban-dmn</h1>
+    <div class="groupe" role="group" aria-label="Fichiers">
+      <span>Fichier</span>
+      <button id="exemple-remise">Remise accordée</button>
+      <button id="exemple-camunda">Fichier Camunda</button>
+      <label class="bouton">Fichier local…
+        <input id="fichier-local" type="file" accept=".dmn,.xml" hidden>
+      </label>
+    </div>
+    <div class="groupe" role="group" aria-label="Vues">
+      <span>Vue</span>
+      <button data-vue="schema" class="actif">Schéma</button>
+      <button data-vue="table">Table</button>
+      <button data-vue="cote-a-cote">Côte à côte</button>
+    </div>
+    <div class="groupe" role="group" aria-label="Thèmes">
+      <span>Thème</span>
+      <button data-theme="kie" class="actif">KIE</button>
+      <button data-theme="ossie">Ossie</button>
+    </div>
+  </header>
+  <div id="message"></div>
+  <main>
+    <aside class="outils">
+      <h2>Objets de l'hôte</h2>
+      <p class="note">Cliquer pose l'objet sur le schéma, relié par
+        une référence <code>urban:reference</code> visible dans le
+        XML.</p>
+      <div id="objets-hote"></div>
+    </aside>
+    <section class="editeurs">
+      <div class="cadre">
+        <div class="titre">Éditeur</div>
+        <urban-dmn id="editeur-principal"></urban-dmn>
+      </div>
+      <div class="cadre" id="cadre-table" hidden>
+        <div class="titre">Table de décision (seconde instance, synchronisée)</div>
+        <urban-dmn id="editeur-table"></urban-dmn>
+      </div>
+    </section>
+    <aside class="xml">
+      <div class="barre">
+        <h2>XML courant</h2>
+        <button id="telecharger">Télécharger</button>
+      </div>
+      <pre id="xml-courant"></pre>
+    </aside>
+  </main>
+  <script type="module">
+    import * as mod from "/api/dmn/urban-dmn.js";
+    import { wire } from "/static/demo.js";
+    wire(mod, { fixturesBase: "/static/public/" });
+  </script>
+</body>
+</html>
