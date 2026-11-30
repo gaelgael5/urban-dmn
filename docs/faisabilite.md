@@ -17,7 +17,8 @@ recommande, Gael décide.**
 | Isolation Shadow DOM, dans les deux sens, page hostile comprise | ✅ marche | contournement propre (`:root` → `:host`) |
 | Panneaux flottants portés dans `document.body` (Overlays…) | ✅ stylés et placés | contournement propre (feuille document filtrée CSSOM) |
 | Thème par variables CSS (polices, couleurs, fonds), bascule à chaud | ✅ marche | contournement propre (tokens PF remappés) |
-| Remplissages/traits des nœuds du DRD | ❌ non thémables | impossible sans modifier KIE (SVG posé par le code) |
+| Remplissages/traits des nœuds du DRD par le thème CSS global | ❌ non thémables | les valeurs par défaut sont posées par le code (SVG) |
+| Couleurs **par nœud** (fond, trait, police) portées par le fichier | ✅ marche | API prévue — styles DMNDI du standard (`FillColor`/`StrokeColor`/`FontColor`), rendus d'office (`enableCustomNodeStyles` actif par défaut) ; vérifié en navigateur |
 | Boîte à outils de l'hôte (pose d'un objet → Input Data / Knowledge Source) | ✅ marche | contournement propre (mutations exportées de KIE) ; pose programmatique, pas de drag natif |
 | Délégué de l'hôte (nom à la pose) | ✅ marche | côté urban-dmn |
 | Référence `urban:reference` (clé hôte dans le XML, survit à la réouverture) | ✅ marche | API prévue (extensions préservées — sauf texte interne des éléments inconnus) |
@@ -270,9 +271,17 @@ donc un seul thème par document).
   popovers compris.
 - **Demande une surcharge de règles internes** : le fond de la
   surface du DRD (`.react-flow__pane`).
-- **A priori impossible sans toucher KIE** : les remplissages et
-  traits des nœuds du DRD posés en SVG inline par le code de
-  l'éditeur — à confirmer sur le site de démonstration.
+- **A priori impossible sans toucher KIE** : changer par le thème
+  CSS les remplissages et traits PAR DÉFAUT des nœuds du DRD, posés
+  en SVG inline par le code de l'éditeur. **Nuance vérifiée depuis**
+  (question de Gael, maquette de coloration sémantique) : les
+  couleurs **par nœud** passent par les styles DMNDI du standard
+  (`dmndi:DMNStyle` sur la shape : `FillColor`, `StrokeColor`,
+  `FontColor`), que l'éditeur rend d'office — elles voyagent dans le
+  fichier et peuvent être posées par programme selon la sémantique
+  hôte. Pas de tirets/pointillés dans le standard : surcharge CSS
+  ciblée possible (les nœuds portent `data-id`), à vérifier. Pas de
+  second libellé dans le nœud sans toucher KIE.
 
 ## Divers
 
