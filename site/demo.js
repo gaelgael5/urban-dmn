@@ -5,13 +5,28 @@
  * l'URL de base des fichiers d'exemple.
  */
 
-/** Catalogue factice de l'hôte. */
+/** Catalogue factice de l'hôte, avec le style sémantique de chaque
+ * type d'objet (la maquette de coloration). */
 const CATALOGUE = [
-  { cle: 'OBJ-CLIENT', type: 'business-object', nom: 'Client' },
+  {
+    cle: 'OBJ-CLIENT', type: 'business-object', nom: 'Client',
+    style: { fond: '#dbe7f6', trait: '#2d5f9e' }
+  },
   {
     cle: 'CON-POLITIQUE-COMMERCIALE', type: 'constraint',
-    nom: 'Politique commerciale', kind: 'knowledgeSource'
+    nom: 'Politique commerciale', kind: 'knowledgeSource',
+    style: { fond: '#f7ecd7', trait: '#c9a227' }
   }
+];
+
+/** Palette de la maquette, appliquée au fichier « Remise accordée »
+ * (les couleurs partent dans le DMNDI du fichier ; le pointillé du
+ * « non rattaché » est une présentation locale). */
+const PALETTE_REMISE = [
+  [ '_remise', { fond: '#e9f2f1', trait: '#0f5c55' } ],
+  [ '_politique', { fond: '#f7ecd7', trait: '#c9a227' } ],
+  [ '_montant', { fond: '#fdf0e3', trait: '#e08a3c', traitStyle: 'dotted' } ],
+  [ '_client', { fond: '#dbe7f6', trait: '#2d5f9e' } ]
 ];
 
 export function wire(mod, { fixturesBase = './' } = {}) {
@@ -33,7 +48,9 @@ export function wire(mod, { fixturesBase = './' } = {}) {
 
   principal.delegates = {
     resolveObjectName: ({ cle }) =>
-      CATALOGUE.find((o) => o.cle === cle)?.nom
+      CATALOGUE.find((o) => o.cle === cle)?.nom,
+    resolveNodeStyle: ({ cle }) =>
+      CATALOGUE.find((o) => o.cle === cle)?.style
   };
 
   const outils = document.getElementById('objets-hote');
@@ -119,6 +136,17 @@ export function wire(mod, { fixturesBase = './' } = {}) {
   const chargerExemple = async (fichier) => {
     const reponse = await fetch(fixturesBase + fichier);
     ouvrir(await reponse.text());
+    if (fichier === 'remise-accordee.dmn') {
+      // coloration sémantique de la maquette
+      for (const [ id, style ] of PALETTE_REMISE) {
+        try {
+          principal.setNodeStyle(id, style);
+        } catch {
+          /* élément absent : fichier modifié, tant pis */
+        }
+      }
+      rafraichirXml();
+    }
   };
 
   document.getElementById('exemple-remise').addEventListener('click',

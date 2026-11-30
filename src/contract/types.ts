@@ -17,6 +17,24 @@ export interface HostObject extends HostObjectRef {
 }
 
 /**
+ * Per-node style. Colors travel IN THE DMN FILE (standard DMNDI
+ * shape style) and survive save/reopen in any compliant tool. The
+ * stroke style (`traitStyle`) is NOT part of the DMN standard: it
+ * is presentation-only, applied by the component and reset when a
+ * new file is opened.
+ */
+export interface UrbanDmnNodeStyle {
+  /** Fill color, `#rrggbb`. */
+  fond?: string;
+  /** Stroke color, `#rrggbb`. */
+  trait?: string;
+  /** Font color, `#rrggbb`. */
+  police?: string;
+  /** Stroke pattern — presentation only, not saved in the file. */
+  traitStyle?: 'solid' | 'dashed' | 'dotted';
+}
+
+/**
  * Host delegates: functions the editor calls back into the host
  * page. Same philosophy as urban-bpmn — the editor knows nothing of
  * the host's catalog; the host provides it.
@@ -28,6 +46,15 @@ export interface UrbanDmnDelegates {
    * undefined falls back to the object key.
    */
   resolveObjectName?(ref: HostObjectRef): string | undefined;
+
+  /**
+   * Called when a referenced node is created: returns the style the
+   * node is born with, by host semantics (object type…). Returning
+   * undefined leaves the stock appearance.
+   */
+  resolveNodeStyle?(
+    ref: HostObjectRef & { kind: 'inputData' | 'knowledgeSource' }
+  ): UrbanDmnNodeStyle | undefined;
 }
 
 /** Options of `UrbanDmnApi.addReferencedNode`. */
@@ -38,6 +65,11 @@ export interface AddReferencedNodeOptions extends HostObjectRef {
   nom?: string;
   /** Position of the node on the diagram, in DRD coordinates. */
   position?: { x: number; y: number };
+  /**
+   * Style the node is born with; defaults to the
+   * `resolveNodeStyle` delegate, then to the stock appearance.
+   */
+  style?: UrbanDmnNodeStyle;
 }
 
 /** A reference as reported by `UrbanDmnApi.references`. */
@@ -96,6 +128,18 @@ export interface UrbanDmnApi {
    * diagram interchange included). Throws if no model is open.
    */
   getXml(): string;
+
+  /**
+   * Sets (merges) the style of a diagram node. Colors are written
+   * into the DMNDI style of the node's shape — they travel in the
+   * file; `traitStyle` is presentation-only. A partial style only
+   * touches what it names. Throws if the element has no shape in
+   * the diagram.
+   */
+  setNodeStyle(elementId: string, style: UrbanDmnNodeStyle): void;
+
+  /** The current style of a diagram node. */
+  getNodeStyle(elementId: string): UrbanDmnNodeStyle;
 
   /**
    * Opens the boxed expression (decision table…) of a decision —

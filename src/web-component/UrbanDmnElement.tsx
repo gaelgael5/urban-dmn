@@ -24,11 +24,15 @@ import {
   type ReferenceEntry,
   type SetXmlOptions,
   type UrbanDmnApi,
-  type UrbanDmnDelegates
+  type UrbanDmnDelegates,
+  type UrbanDmnNodeStyle
 } from '../contract/types.ts';
 import {
   listReferences, refreshNames, setReferenceOn
 } from '../references.ts';
+import {
+  dmndiStyleOf, setDmndiStyleOn, shapeOf, strokeStylesCss
+} from '../node-style.ts';
 import { componentStyleSheet, editorStyleSheet } from './styles.ts';
 
 type State =
@@ -97,6 +101,9 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   #editorRef: React.RefObject<DmnEditorRef> =
     React.createRef<DmnEditorRef>();
   #openedNodeId: string | undefined;
+  /** Styles de trait (présentation seule, hors fichier). */
+  #strokeStyles = new Map<string, 'dashed' | 'dotted'>();
+  #strokeSheet = new CSSStyleSheet();
 
   constructor() {
     super();
@@ -107,9 +114,10 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
 
     // the editor's sheet first, the component's one last so its
     // :host declarations (theme mapping) win the cascade; the
-    // editor's sheet is shared and fills asynchronously
+    // editor's sheet is shared and fills asynchronously; the stroke
+    // sheet is per-instance (per-node dash patterns)
     this.#shadow.adoptedStyleSheets =
-      [ editorStyleSheet(), componentStyleSheet() ];
+      [ editorStyleSheet(), componentStyleSheet(), this.#strokeSheet ];
   }
 
   connectedCallback(): void {
@@ -135,6 +143,9 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
         refreshNames(model.definitions, options.referencedObjects);
       }
       this.#state = { kind: 'open', marshaller, model };
+      // les styles de trait sont une présentation du document ouvert
+      this.#strokeStyles.clear();
+      this.#strokeSheet.replaceSync('');
     } catch (error) {
       this.#state = {
         kind: 'error',
@@ -197,8 +208,67 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       setReferenceOn(model.definitions, element, {
         cle: options.cle, type: options.type
       });
+
+      const style = options.style
+        ?? this.#delegates.resolveNodeStyle?.({
+          cle: options.cle, type: options.type, kind
+        });
+      if (style) {
+        setDmndiStyleOn(model.definitions, id, style);
+        this.#applyStrokeStyle(id, style.traitStyle);
+      }
       return id;
     });
+  }
+
+  /**
+   * Pose (fusionne) le style d'un nœud du schéma : les couleurs
+   * partent dans le style DMNDI de sa shape (elles voyagent dans le
+   * fichier) ; `traitStyle` est une présentation locale.
+   */
+  setNodeStyle(elementId: string, style: UrbanDmnNodeStyle): void {
+    const state = this.#openState();
+    if (!shapeOf(state.model.definitions, elementId)) {
+      throw new Error(
+        'Élément sans shape dans le diagramme : ' + elementId);
+    }
+    const { fond, trait, police, traitStyle } = style;
+    if (fond !== undefined || trait !== undefined
+      || police !== undefined) {
+      this.#mutateModel((model) => {
+        setDmndiStyleOn(model.definitions, elementId,
+          { fond, trait, police });
+      });
+    }
+    this.#applyStrokeStyle(elementId, traitStyle);
+  }
+
+  /** Le style courant d'un nœud du schéma. */
+  getNodeStyle(elementId: string): UrbanDmnNodeStyle {
+    const state = this.#openState();
+    if (!shapeOf(state.model.definitions, elementId)) {
+      throw new Error(
+        'Élément sans shape dans le diagramme : ' + elementId);
+    }
+    return {
+      ...dmndiStyleOf(state.model.definitions, elementId),
+      traitStyle: this.#strokeStyles.get(elementId)
+    };
+  }
+
+  #applyStrokeStyle(
+    elementId: string,
+    traitStyle: UrbanDmnNodeStyle['traitStyle']
+  ): void {
+    if (traitStyle === undefined) {
+      return;
+    }
+    if (traitStyle === 'solid') {
+      this.#strokeStyles.delete(elementId);
+    } else {
+      this.#strokeStyles.set(elementId, traitStyle);
+    }
+    this.#strokeSheet.replaceSync(strokeStylesCss(this.#strokeStyles));
   }
 
   references(): ReferenceEntry[] {
