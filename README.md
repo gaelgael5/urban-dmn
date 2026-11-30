@@ -4,8 +4,13 @@
 sur l'éditeur DMN React d'[Apache KIE](https://github.com/apache/incubator-kie-tools),
 et livré en **paquet Python** servi depuis FastAPI / Starlette.
 
-> Étude de faisabilité en cours — voir [`docs/faisabilite.md`](docs/faisabilite.md)
-> pour les constats (versions, contraintes, tailles, contournements).
+**Démonstration** : https://gaelgael5.github.io/urban-dmn/ ·
+**PyPI** : https://pypi.org/project/urban-dmn/ (`pip install urban-dmn`)
+
+> Étude de faisabilité conclue — rapport et recommandation dans
+> [`docs/faisabilite.md`](docs/faisabilite.md) (verdict : l'éditeur
+> KIE se monte en bibliothèque React ordinaire ; option recommandée :
+> l'éditeur complet enveloppé).
 
 ## Ce que fait le dépôt
 
