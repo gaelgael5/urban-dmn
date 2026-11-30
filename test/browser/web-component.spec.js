@@ -48,10 +48,10 @@ describe('<urban-dmn>', () => {
     expect(element.originalVersion).toBe('1.5');
 
     // the four DRG elements appear as nodes of the diagram
-    await until(() => element.textContent.includes('Loan approval'));
-    await until(() => element.textContent.includes('Applicant age'));
-    await until(() => element.textContent.includes('Monthly income'));
-    await until(() => element.textContent.includes('Credit policy'));
+    await until(() => element.shadowRoot.textContent.includes('Loan approval'));
+    await until(() => element.shadowRoot.textContent.includes('Applicant age'));
+    await until(() => element.shadowRoot.textContent.includes('Monthly income'));
+    await until(() => element.shadowRoot.textContent.includes('Credit policy'));
   });
 
   it('opens a DMN 1.3 file produced by Camunda Modeler', async () => {
@@ -59,13 +59,13 @@ describe('<urban-dmn>', () => {
     expect(element.lastError).toBeUndefined();
     expect(element.originalVersion).toBe('1.3');
 
-    await until(() => element.textContent.includes('Dish'));
-    await until(() => element.textContent.includes('Season'));
+    await until(() => element.shadowRoot.textContent.includes('Dish'));
+    await until(() => element.shadowRoot.textContent.includes('Season'));
   });
 
   it('re-exports the model as valid DMN XML', async () => {
     element.setXml(loanApproval);
-    await until(() => element.textContent.includes('Loan approval'));
+    await until(() => element.shadowRoot.textContent.includes('Loan approval'));
 
     const xml = element.getXml();
     const domdoc = new DOMParser().parseFromString(xml, 'application/xml');
@@ -76,29 +76,29 @@ describe('<urban-dmn>', () => {
 
   it('shows an error message on an empty file instead of crashing', async () => {
     element.setXml('');
-    await until(() => element.querySelector('.urban-dmn-error'));
+    await until(() => element.shadowRoot.querySelector('.urban-dmn-error'));
     expect(element.lastError).toBeDefined();
     expect(() => element.getXml()).toThrow();
   });
 
   it('shows an error message on invalid XML instead of crashing', async () => {
     element.setXml('this is <not> dmn </at all>');
-    await until(() => element.querySelector('.urban-dmn-error'));
+    await until(() => element.shadowRoot.querySelector('.urban-dmn-error'));
     expect(element.lastError).toBeDefined();
   });
 
   it('recovers after an error: a valid file opens again', async () => {
     element.setXml('');
-    await until(() => element.querySelector('.urban-dmn-error'));
+    await until(() => element.shadowRoot.querySelector('.urban-dmn-error'));
 
     element.setXml(loanApproval);
     expect(element.lastError).toBeUndefined();
-    await until(() => element.textContent.includes('Loan approval'));
+    await until(() => element.shadowRoot.textContent.includes('Loan approval'));
   });
 
   it('fires a change event when the model is edited', async () => {
     element.setXml(loanApproval);
-    await until(() => element.textContent.includes('Loan approval'));
+    await until(() => element.shadowRoot.textContent.includes('Loan approval'));
 
     const onChange = vi.fn();
     element.addEventListener('urban-dmn-change', onChange);
@@ -108,7 +108,7 @@ describe('<urban-dmn>', () => {
     // edit we can automate here (d3-drag needs `view`, coordinates,
     // and mousemove/mouseup on the window).
     const node = await until(() =>
-      [ ...element.querySelectorAll('.react-flow__node') ].find(
+      [ ...element.shadowRoot.querySelectorAll('.react-flow__node') ].find(
         (n) => n.textContent.includes('Loan approval')));
     const box = node.getBoundingClientRect();
     const mouse = (type, x, y) => new MouseEvent(type, {

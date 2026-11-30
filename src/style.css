@@ -1,21 +1,7 @@
+/* Default sizing of the host element before (and outside) the shadow
+ * root's :host rules take over. Everything else lives in the shadow. */
 urban-dmn {
   display: block;
   height: 100%;
   min-height: 400px;
-  position: relative;
-}
-
-urban-dmn .urban-dmn-message {
-  font-family: system-ui, sans-serif;
-  padding: 1rem;
-  color: #6a6e73;
-}
-
-urban-dmn .urban-dmn-error {
-  font-family: system-ui, sans-serif;
-  padding: 1rem;
-  color: #c9190b;
-  border: 1px solid #c9190b;
-  border-radius: 4px;
-  margin: 1rem;
 }

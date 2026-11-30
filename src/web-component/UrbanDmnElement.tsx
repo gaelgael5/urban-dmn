@@ -10,6 +10,7 @@ import {
   normalize, type Normalized
 } from '@kie-tools/dmn-marshaller/dist/normalization/normalize';
 import { CHANGE_EVENT, type UrbanDmnApi } from '../contract/types.ts';
+import { componentStyleSheet, editorStyleSheet } from './styles.ts';
 
 type State =
   | { kind: 'empty' }
@@ -56,16 +57,37 @@ function View(props: {
 
 /**
  * `<urban-dmn>` — DMN decision editor, built on Apache KIE's React
- * DMN editor. The element renders in the light DOM; the stylesheet
- * (`urban-dmn.css`) must be loaded by the host page.
+ * DMN editor.
+ *
+ * The editor renders in a shadow root: its (sizeable) stylesheet is
+ * adopted there and does not touch the host page, and the host
+ * page's styles do not reach the editor. Theming goes through
+ * `--urban-dmn-*` CSS variables set on the element (see
+ * `themes.ts`), which inherit into the shadow tree.
  */
 export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
+  #shadow: ShadowRoot;
+  #container: HTMLDivElement;
   #root: Root | null = null;
   #state: State = { kind: 'empty' };
 
+  constructor() {
+    super();
+    this.#shadow = this.attachShadow({ mode: 'open' });
+    this.#container = document.createElement('div');
+    this.#container.className = 'urban-dmn-container';
+    this.#shadow.appendChild(this.#container);
+
+    // the editor's sheet first, the component's one last so its
+    // :host declarations (theme mapping) win the cascade; the
+    // editor's sheet is shared and fills asynchronously
+    this.#shadow.adoptedStyleSheets =
+      [ editorStyleSheet(), componentStyleSheet() ];
+  }
+
   connectedCallback(): void {
     if (!this.#root) {
-      this.#root = createRoot(this);
+      this.#root = createRoot(this.#container);
     }
     this.#render();
   }

@@ -85,10 +85,93 @@ Aucun sur le code KIE. Détails d'intégration seulement :
   interne via immer) ; la vérification visuelle passera par le site de
   démonstration.
 
+---
+
+# Ticket « Composant web isolé et thème par variables CSS »
+
+## Verdict de l'isolation
+
+**Le Shadow DOM fonctionne.** L'éditeur complet (DRD reactflow,
+onglets, panneau Propriétés) tourne dans un shadow root sans
+modification du code KIE. Vérifié par tests sur une page hostile
+(`* { font-family: serif !important; color: red !important }`) :
+l'éditeur n'est pas altéré par la page, la page n'est pas altérée
+par l'éditeur, et le même composant s'utilise depuis une page sans
+framework et depuis une application React 18.
+
+## Ce qu'il a fallu faire (sans toucher KIE)
+
+- **`:root` → `:host`** : PatternFly déclare tous ses tokens sur
+  `:root`, qui ne matche jamais dans un shadow tree. Le CSS construit
+  est adopté (`adoptedStyleSheets`, une seule feuille partagée entre
+  instances) après réécriture `:root` → `:host` et `body` → `:host`.
+- **Chargement du CSS** : en production le composant récupère
+  `urban-dmn.css` à côté de son propre module (`import.meta.url`) ;
+  API publique `provideEditorCss(css)` pour les hébergements qui
+  servent le CSS ailleurs ; repli dev sur les balises injectées par
+  Vite.
+- **Re-fixer les propriétés héritées** : les règles `!important` de
+  la page s'appliquent à l'élément `<urban-dmn>` lui-même et
+  s'héritent dans le shadow ; le conteneur interne re-déclare police,
+  couleur, taille.
+
+## Éléments flottants (le point de rupture annoncé)
+
+- **Panneau Propriétés** : PF Drawer, reste dans le shadow — aucun
+  problème.
+- **Boutons de zoom** : infobulles natives (`title`), rendues par le
+  navigateur — aucun problème.
+- **Panneau « Overlays »** : PF **Popover porté dans
+  `document.body`**, hors du shadow — s'affiche au bon endroit
+  (Popper calcule à travers le shadow) mais sans styles. Résolu par
+  une **seconde feuille au niveau document, filtrée par CSSOM** : on
+  ne garde que les règles dont tous les sélecteurs commencent par un
+  préfixe de classe propriétaire (`.pf-`, `.kie-`, `.react-flow`,
+  `.monaco`…) — 3 600 règles sur 3 942 — et les règles de tokens
+  `:root` sont réémises sur les racines de portail ; les resets
+  globaux sont écartés. La page hôte n'utilise aucune de ces classes,
+  donc rien ne fuit.
+- **Impasse constatée** : `@scope` était la première piste, mais les
+  sélecteurs nus n'y matchent pas la racine du scope, or tout le
+  style du popover PF part de variables posées sur sa racine.
+- **Limites résiduelles** : les règles `!important` de la page hôte
+  atteignent les panneaux portés (ils vivent dans `document.body`) ;
+  la police y est re-forcée via la variable de thème, les couleurs
+  sont laissées à la cascade. Et si la page hôte utilise elle-même
+  PatternFly 5, des collisions de classes sont possibles.
+
+## Thème par variables CSS
+
+Variables publiques (`--urban-dmn-font-family`, `-font-family-mono`,
+`-accent`, `-background`, `-surface`, `-text`, `-border`), mappées
+sur les tokens PatternFly de `:host`, valeurs d'origine PF5 en repli
+— sans variable, l'éditeur garde son apparence KIE. Deux thèmes de
+démonstration : `KIE_THEME` et `OSSIE_THEME` (fond `#eef3f4`, accent
+`#0f5c55`, texte `#13232e`, IBM Plex). Bascule à chaud vérifiée par
+test, modèle conservé, portails inclus (`applyTheme` pose aussi les
+variables sur `document.documentElement` pour les panneaux portés —
+donc un seul thème par document).
+
+- **Se thème par variables** : polices, couleurs de texte, fonds,
+  accent (liens, états actifs), bordures — schéma, panneaux et
+  popovers compris.
+- **Demande une surcharge de règles internes** : le fond de la
+  surface du DRD (`.react-flow__pane`).
+- **A priori impossible sans toucher KIE** : les remplissages et
+  traits des nœuds du DRD posés en SVG inline par le code de
+  l'éditeur — à confirmer sur le site de démonstration.
+
+## Divers
+
+- L'éditeur est très bavard en console (« ID RANDOMIZER: … » à
+  chaque ouverture de fichier) ; pas d'interrupteur trouvé à ce
+  stade.
+- Coût unique de préparation des feuilles : ~160 ms (parse CSSOM du
+  CSS de 2,2 Mo + filtrage).
+
 ## Reste à vérifier (tickets suivants)
 
-- Isolation shadow DOM et thème par variables CSS (PatternFly le
-  supporte-t-il dans un shadow root ? Monaco ?).
+- Monaco (édition FEEL) dans le shadow root, en conditions réelles.
 - Points d'extension : délégués de l'hôte, références, rendu de
   cellule.
 - Ouverture de la table de décision (boxed expressions) en conditions

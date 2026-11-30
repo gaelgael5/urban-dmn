@@ -41,6 +41,36 @@ et livré en **paquet Python** servi depuis FastAPI / Starlette.
   </script>
   ```
 
+## Isolation et thème
+
+Le composant rend l'éditeur dans un **Shadow DOM** : ses 2,2 Mo de
+CSS (PatternFly…) ne touchent pas la page hôte, et les styles de la
+page n'altèrent pas l'éditeur. Les panneaux flottants portés dans
+`document.body` (popover « Overlays »…) sont stylés par une feuille
+document confinée aux classes propriétaires (`.pf-*`, `.kie-*`…).
+
+Le thème se règle par variables CSS sur l'élément :
+
+```js
+import { applyTheme, OSSIE_THEME, KIE_THEME } from "urban-dmn";
+
+applyTheme(editor, OSSIE_THEME);   // bascule à chaud, sans recharger
+```
+
+Variables disponibles : `--urban-dmn-font-family`,
+`--urban-dmn-font-family-mono`, `--urban-dmn-accent`,
+`--urban-dmn-background`, `--urban-dmn-surface`, `--urban-dmn-text`,
+`--urban-dmn-border`. Sans variable, l'éditeur garde l'apparence KIE
+d'origine.
+
+Si votre hébergement ne sert pas `urban-dmn.css` à côté de
+`urban-dmn.js`, passez le CSS vous-même :
+
+```js
+import { provideEditorCss } from "urban-dmn";
+provideEditorCss(cssText);
+```
+
 ## Développement
 
 ```bash
