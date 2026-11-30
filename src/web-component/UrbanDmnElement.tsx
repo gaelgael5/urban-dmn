@@ -49,6 +49,7 @@ type State =
 
 function View(props: {
   state: State;
+  readOnly: boolean;
   onModelChange: (model: Normalized<DmnLatestModel>) => void;
   editorRef: React.Ref<DmnEditorRef>;
   onOpenedNodeChange: (nodeId: string | undefined) => void;
@@ -80,6 +81,7 @@ function View(props: {
       originalVersion={state.marshaller.originalVersion}
       onModelChange={props.onModelChange}
       onOpenedBoxedExpressionEditorNodeChange={props.onOpenedNodeChange}
+      isReadOnly={props.readOnly}
       locale="en"
     />
   );
@@ -110,6 +112,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   #selectionObserver: MutationObserver | null = null;
   #lastSelectionIds = '';
   #hidePropertiesPanel = false;
+  #readOnly = false;
 
   constructor() {
     super();
@@ -127,13 +130,35 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   }
 
   static get observedAttributes(): string[] {
-    return [ 'hide-properties-panel' ];
+    return [ 'hide-properties-panel', 'readonly' ];
   }
 
   attributeChangedCallback(name: string): void {
     if (name === 'hide-properties-panel') {
       this.hidePropertiesPanel = this.hasAttribute('hide-properties-panel');
     }
+    if (name === 'readonly') {
+      this.readOnly = this.hasAttribute('readonly');
+    }
+  }
+
+  /**
+   * Lecture seule : le même éditeur, verrouillé. On navigue, on
+   * zoome, on ouvre la table, on sélectionne — rien ne se modifie,
+   * les API de modification refusent, aucun `urban-dmn-change`
+   * n'est émis. Bascule prise en compte immédiatement.
+   */
+  get readOnly(): boolean {
+    return this.#readOnly;
+  }
+
+  set readOnly(value: boolean) {
+    const next = Boolean(value);
+    if (next === this.#readOnly) {
+      return;
+    }
+    this.#readOnly = next;
+    this.#render();
   }
 
   connectedCallback(): void {
@@ -255,6 +280,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   }
 
   addReferencedNode(options: AddReferencedNodeOptions): string {
+    this.#assertWritable();
     this.#openState();
     const name = options.nom
       ?? this.#delegates.resolveObjectName?.({
@@ -311,6 +337,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
    * fichier) ; `traitStyle` est une présentation locale.
    */
   setNodeStyle(elementId: string, style: UrbanDmnNodeStyle): void {
+    this.#assertWritable();
     const state = this.#openState();
     if (!shapeOf(state.model.definitions, elementId)) {
       throw new Error(
@@ -429,6 +456,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   }
 
   refreshReferencedNames(objects: ReadonlyArray<HostObject>): number {
+    this.#assertWritable();
     const state = this.#openState();
     const probe = structuredClone(state.model);
     if (refreshNames(probe.definitions, objects) === 0) {
@@ -499,6 +527,13 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     return this.#state;
   }
 
+  #assertWritable(): void {
+    if (this.#readOnly) {
+      throw new Error(
+        'Composant en lecture seule : modification refusée.');
+    }
+  }
+
   /**
    * Programmatic mutation of the model. The editor hands models
    * back frozen (immer), so the mutation runs on a clone, which
@@ -521,7 +556,9 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       return;
     }
     this.#state = { ...this.#state, model };
-    this.dispatchEvent(new CustomEvent(CHANGE_EVENT));
+    if (!this.#readOnly) {
+      this.dispatchEvent(new CustomEvent(CHANGE_EVENT));
+    }
   };
 
   #onOpenedNodeChange = (nodeId: string | undefined): void => {
@@ -532,6 +569,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     this.#root?.render(
       <View
         state={this.#state}
+        readOnly={this.#readOnly}
         onModelChange={this.#onModelChange}
         editorRef={this.#editorRef}
         onOpenedNodeChange={this.#onOpenedNodeChange}

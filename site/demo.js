@@ -236,6 +236,19 @@ export function wire(mod, { fixturesBase = './' } = {}) {
     });
   }
 
+  /* ---- lecture seule ---- */
+
+  const basculeLectureSeule =
+    document.getElementById('bascule-lecture-seule');
+  basculeLectureSeule.addEventListener('click', () => {
+    const prochain = !principal.readOnly;
+    principal.readOnly = prochain;
+    secondaire.readOnly = prochain;
+    basculeLectureSeule.textContent =
+      'Lecture seule : ' + (prochain ? 'oui' : 'non');
+    basculeLectureSeule.classList.toggle('actif', prochain);
+  });
+
   /* ---- démarrage ---- */
 
   void chargerExemple('remise-accordee.dmn');

@@ -142,6 +142,15 @@ export interface UrbanDmnApi {
   hidePropertiesPanel: boolean;
 
   /**
+   * Read-only mode: the same editor, locked. Navigation, zoom,
+   * selection and opening the decision table keep working; nothing
+   * can be modified, the mutation APIs refuse with a clear error,
+   * and no `urban-dmn-change` is emitted. Also settable with the
+   * `readonly` attribute; the toggle takes effect immediately.
+   */
+  readOnly: boolean;
+
+  /**
    * Creates an Input Data (or Knowledge Source) attached to a host
    * object: the element carries the object's key as an
    * `<urban:reference>` extension, which survives save and reopen.
