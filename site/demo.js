@@ -50,7 +50,17 @@ export function wire(mod, { fixturesBase = './' } = {}) {
     resolveObjectName: ({ cle }) =>
       CATALOGUE.find((o) => o.cle === cle)?.nom,
     resolveNodeStyle: ({ cle }) =>
-      CATALOGUE.find((o) => o.cle === cle)?.style
+      CATALOGUE.find((o) => o.cle === cle)?.style,
+    // choix d'objet simulé : un vrai hôte ouvrirait ici sa fenêtre
+    // de sélection ; la démo propose l'objet du bon genre
+    attach: async ({ kind, reference }) => {
+      const objet = CATALOGUE.find((o) =>
+        (o.kind ?? 'inputData') === kind && o.cle !== reference?.cle);
+      dire(objet
+        ? `Choix simulé : rattaché à « ${ objet.nom } » (${ objet.cle }).`
+        : 'Choix simulé : aucun objet de ce genre au catalogue.');
+      return objet ?? null;
+    }
   };
 
   const outils = document.getElementById('objets-hote');

@@ -55,6 +55,26 @@ export interface UrbanDmnDelegates {
   resolveNodeStyle?(
     ref: HostObjectRef & { kind: 'inputData' | 'knowledgeSource' }
   ): UrbanDmnNodeStyle | undefined;
+
+  /**
+   * Attach-after-the-fact (same philosophy as urban-bpmn): called
+   * when the user activates the « Rattacher » command on a selected
+   * Input Data or Knowledge Source. The host opens its own object
+   * chooser and resolves with the chosen object, or null to change
+   * nothing. The component then sets (or replaces) the element's
+   * reference and renames it. The command only exists when this
+   * delegate is provided, and never in read-only mode.
+   */
+  attach?(context: AttachContext): Promise<HostObject | null>
+    | HostObject | null;
+}
+
+/** What the `attach` delegate receives. */
+export interface AttachContext {
+  elementId: string;
+  kind: 'inputData' | 'knowledgeSource';
+  /** The element's current reference, if it already has one. */
+  reference?: HostObjectRef;
 }
 
 /** Options of `UrbanDmnApi.addReferencedNode`. */
@@ -160,6 +180,15 @@ export interface UrbanDmnApi {
 
   /** Every host reference carried by the open model. */
   references(): ReferenceEntry[];
+
+  /**
+   * Sets (or replaces) the host reference of an EXISTING Input Data
+   * or Knowledge Source — the programmatic face of the « Rattacher »
+   * command. Renames the element when `nom` is given. One reference
+   * at most per element.
+   */
+  setElementReference(
+    elementId: string, objet: HostObjectRef & { nom?: string }): void;
 
   /**
    * The current diagram as an SVG image (the gallery thumbnail),

@@ -259,6 +259,32 @@ const THEME_CSS = `
   display: none;
 }
 
+/* La commande « Rattacher » (délégué attach de l'hôte) : visible
+ * dès qu'une Input Data ou une Knowledge Source est sélectionnée,
+ * sans menu caché, insensible au pan/zoom du schéma. */
+.urban-dmn-attach-bar {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 50;
+}
+
+.urban-dmn-attach-bar button {
+  font: 13px/1.4 var(--pf-v5-global--FontFamily--text);
+  padding: 6px 12px;
+  border: 1px solid var(--urban-dmn-accent, #0066cc);
+  border-radius: 4px;
+  background: var(--urban-dmn-surface, #ffffff);
+  color: var(--urban-dmn-accent, #0066cc);
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+
+.urban-dmn-attach-bar button:hover {
+  background: var(--urban-dmn-accent, #0066cc);
+  color: var(--urban-dmn-surface, #ffffff);
+}
+
 .urban-dmn-message {
   font-family: inherit;
   padding: 1rem;

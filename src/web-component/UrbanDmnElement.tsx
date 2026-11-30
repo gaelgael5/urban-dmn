@@ -50,6 +50,8 @@ type State =
 function View(props: {
   state: State;
   readOnly: boolean;
+  attachLabel: string | null;
+  onAttach: () => void;
   onModelChange: (model: Normalized<DmnLatestModel>) => void;
   editorRef: React.Ref<DmnEditorRef>;
   onOpenedNodeChange: (nodeId: string | undefined) => void;
@@ -75,15 +77,24 @@ function View(props: {
   }
 
   return (
-    <DmnEditor
-      ref={props.editorRef}
-      model={state.model}
-      originalVersion={state.marshaller.originalVersion}
-      onModelChange={props.onModelChange}
-      onOpenedBoxedExpressionEditorNodeChange={props.onOpenedNodeChange}
-      isReadOnly={props.readOnly}
-      locale="en"
-    />
+    <>
+      <DmnEditor
+        ref={props.editorRef}
+        model={state.model}
+        originalVersion={state.marshaller.originalVersion}
+        onModelChange={props.onModelChange}
+        onOpenedBoxedExpressionEditorNodeChange={props.onOpenedNodeChange}
+        isReadOnly={props.readOnly}
+        locale="en"
+      />
+      {props.attachLabel !== null && (
+        <div className="urban-dmn-attach-bar">
+          <button type="button" onClick={props.onAttach}>
+            Rattacher «&nbsp;{props.attachLabel}&nbsp;»…
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -266,10 +277,52 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       return;
     }
     this.#lastSelectionIds = ids;
+    this.#render();
     this.dispatchEvent(new CustomEvent(SELECTION_EVENT, {
       detail: { selection }
     }));
   }
+
+  /**
+   * L'élément rattachable visé par la commande « Rattacher » : une
+   * seule Input Data ou Knowledge Source sélectionnée, un délégué
+   * `attach` fourni, et pas de lecture seule.
+   */
+  #attachCandidate(): SelectedElement | null {
+    if (this.#readOnly || !this.#delegates.attach) {
+      return null;
+    }
+    const selection = this.selection;
+    if (selection.length !== 1) {
+      return null;
+    }
+    const candidate = selection[0];
+    return candidate.nature === 'inputData'
+      || candidate.nature === 'knowledgeSource'
+      ? candidate
+      : null;
+  }
+
+  #onAttach = (): void => {
+    const candidate = this.#attachCandidate();
+    if (!candidate) {
+      return;
+    }
+    void (async () => {
+      try {
+        const objet = await this.#delegates.attach?.({
+          elementId: candidate.elementId,
+          kind: candidate.nature as 'inputData' | 'knowledgeSource',
+          reference: candidate.reference
+        });
+        if (objet) {
+          this.setElementReference(candidate.elementId, objet);
+        }
+      } catch {
+        // l'hôte a annulé ou échoué : rien ne change
+      }
+    })();
+  };
 
   get delegates(): UrbanDmnDelegates {
     return this.#delegates;
@@ -277,6 +330,8 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
 
   set delegates(value: UrbanDmnDelegates) {
     this.#delegates = value ?? {};
+    // la commande « Rattacher » dépend de la présence du délégué
+    this.#render();
   }
 
   addReferencedNode(options: AddReferencedNodeOptions): string {
@@ -328,6 +383,47 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
         this.#applyStrokeStyle(id, style.traitStyle);
       }
       return id;
+    });
+  }
+
+  /**
+   * Pose (ou remplace) la référence hôte d'une Input Data ou d'une
+   * Knowledge Source EXISTANTE — la face programmatique de la
+   * commande « Rattacher ». Renomme l'élément si `nom` est donné.
+   * Une seule référence par élément.
+   */
+  setElementReference(
+    elementId: string,
+    objet: { cle: string; type?: string; nom?: string }
+  ): void {
+    this.#assertWritable();
+    const state = this.#openState();
+    const element = (state.model.definitions.drgElement ?? []).find(
+      (e) => e['@_id'] === elementId);
+    if (!element) {
+      throw new Error('Élément introuvable : ' + elementId);
+    }
+    if (element.__$$element !== 'inputData'
+      && element.__$$element !== 'knowledgeSource') {
+      throw new Error(
+        'Seules les Input Data et Knowledge Sources se rattachent '
+        + '(élément ' + element.__$$element + ').');
+    }
+    this.#mutateModel((model) => {
+      const target = (model.definitions.drgElement ?? []).find(
+        (e) => e['@_id'] === elementId);
+      if (!target) {
+        throw new Error('Élément introuvable : ' + elementId);
+      }
+      setReferenceOn(model.definitions, target, {
+        cle: objet.cle, type: objet.type
+      });
+      if (objet.nom !== undefined) {
+        target['@_name'] = objet.nom;
+        if ('variable' in target && target.variable) {
+          target.variable['@_name'] = objet.nom;
+        }
+      }
     });
   }
 
@@ -566,10 +662,15 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   };
 
   #render(): void {
+    const candidate = this.#attachCandidate();
     this.#root?.render(
       <View
         state={this.#state}
         readOnly={this.#readOnly}
+        attachLabel={candidate
+          ? candidate.nom || candidate.elementId
+          : null}
+        onAttach={this.#onAttach}
         onModelChange={this.#onModelChange}
         editorRef={this.#editorRef}
         onOpenedNodeChange={this.#onOpenedNodeChange}
