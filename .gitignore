@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-site/
+coverage/
+*.local
+__screenshots__/
+__pycache__/
+python/urban_dmn/static/
+python/dist/
+*.egg-info/

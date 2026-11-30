@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/"
+             xmlns:dmndi="https://www.omg.org/spec/DMN/20191111/DMNDI/"
+             xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/"
+             xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/"
+             xmlns:camunda="http://camunda.org/schema/1.0/dmn"
+             id="_dish-definitions"
+             name="Dish"
+             namespace="http://camunda.org/schema/1.0/dmn"
+             exporter="Camunda Modeler"
+             exporterVersion="5.17.0">
+  <inputData id="_dish-season" name="Season">
+    <variable id="_dish-season-var" name="Season" typeRef="string" />
+  </inputData>
+  <decision id="_dish-decision" name="Dish">
+    <informationRequirement id="_dish-ir">
+      <requiredInput href="#_dish-season" />
+    </informationRequirement>
+    <decisionTable id="_dish-table" hitPolicy="UNIQUE">
+      <input id="_dish-table-input" label="Season" camunda:inputVariable="season">
+        <inputExpression id="_dish-table-input-expr" typeRef="string">
+          <text>Season</text>
+        </inputExpression>
+      </input>
+      <output id="_dish-table-output" label="Dish" name="dish" typeRef="string" />
+      <rule id="_dish-rule-1">
+        <inputEntry id="_dish-rule-1-in">
+          <text>"Winter"</text>
+        </inputEntry>
+        <outputEntry id="_dish-rule-1-out">
+          <text>"Stew"</text>
+        </outputEntry>
+      </rule>
+      <rule id="_dish-rule-2">
+        <inputEntry id="_dish-rule-2-in">
+          <text>"Summer"</text>
+        </inputEntry>
+        <outputEntry id="_dish-rule-2-out">
+          <text>"Salad"</text>
+        </outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <dmndi:DMNDI>
+    <dmndi:DMNDiagram id="_dish-diagram">
+      <dmndi:DMNShape id="_dish-shape-decision" dmnElementRef="_dish-decision">
+        <dc:Bounds x="160" y="80" width="180" height="80" />
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="_dish-shape-season" dmnElementRef="_dish-season">
+        <dc:Bounds x="160" y="240" width="125" height="45" />
+      </dmndi:DMNShape>
+      <dmndi:DMNEdge id="_dish-edge-ir" dmnElementRef="_dish-ir">
+        <di:waypoint x="222" y="240" />
+        <di:waypoint x="250" y="160" />
+      </dmndi:DMNEdge>
+    </dmndi:DMNDiagram>
+  </dmndi:DMNDI>
+</definitions>

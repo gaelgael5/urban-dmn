@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/"
+             xmlns:dmndi="https://www.omg.org/spec/DMN/20230324/DMNDI/"
+             xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/"
+             xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/"
+             id="_loan-approval"
+             name="Loan approval"
+             namespace="https://urban-dmn.example/loan-approval">
+  <inputData id="_input-age" name="Applicant age">
+    <variable id="_input-age-var" name="Applicant age" typeRef="number" />
+  </inputData>
+  <inputData id="_input-income" name="Monthly income">
+    <variable id="_input-income-var" name="Monthly income" typeRef="number" />
+  </inputData>
+  <knowledgeSource id="_ks-credit-policy" name="Credit policy" />
+  <decision id="_decision-approval" name="Loan approval">
+    <variable id="_decision-approval-var" name="Loan approval" typeRef="string" />
+    <informationRequirement id="_ir-age">
+      <requiredInput href="#_input-age" />
+    </informationRequirement>
+    <informationRequirement id="_ir-income">
+      <requiredInput href="#_input-income" />
+    </informationRequirement>
+    <authorityRequirement id="_ar-policy">
+      <requiredAuthority href="#_ks-credit-policy" />
+    </authorityRequirement>
+    <decisionTable id="_decision-table" hitPolicy="UNIQUE" label="Loan approval">
+      <input id="_dt-input-age" label="Applicant age">
+        <inputExpression id="_dt-input-age-expr" typeRef="number">
+          <text>Applicant age</text>
+        </inputExpression>
+      </input>
+      <input id="_dt-input-income" label="Monthly income">
+        <inputExpression id="_dt-input-income-expr" typeRef="number">
+          <text>Monthly income</text>
+        </inputExpression>
+      </input>
+      <output id="_dt-output" label="Approval" typeRef="string" />
+      <rule id="_dt-rule-1">
+        <inputEntry id="_dt-rule-1-age">
+          <text>&gt;= 18</text>
+        </inputEntry>
+        <inputEntry id="_dt-rule-1-income">
+          <text>&gt;= 2000</text>
+        </inputEntry>
+        <outputEntry id="_dt-rule-1-out">
+          <text>"approved"</text>
+        </outputEntry>
+      </rule>
+      <rule id="_dt-rule-2">
+        <inputEntry id="_dt-rule-2-age">
+          <text>&lt; 18</text>
+        </inputEntry>
+        <inputEntry id="_dt-rule-2-income">
+          <text>-</text>
+        </inputEntry>
+        <outputEntry id="_dt-rule-2-out">
+          <text>"rejected"</text>
+        </outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <dmndi:DMNDI>
+    <dmndi:DMNDiagram id="_diagram" name="Loan approval DRD">
+      <dmndi:DMNShape id="_shape-decision" dmnElementRef="_decision-approval">
+        <dc:Bounds x="300" y="60" width="160" height="80" />
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="_shape-input-age" dmnElementRef="_input-age">
+        <dc:Bounds x="160" y="260" width="160" height="80" />
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="_shape-input-income" dmnElementRef="_input-income">
+        <dc:Bounds x="440" y="260" width="160" height="80" />
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="_shape-ks" dmnElementRef="_ks-credit-policy">
+        <dc:Bounds x="620" y="60" width="160" height="80" />
+      </dmndi:DMNShape>
+      <dmndi:DMNEdge id="_edge-ir-age" dmnElementRef="_ir-age">
+        <di:waypoint x="240" y="260" />
+        <di:waypoint x="340" y="140" />
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="_edge-ir-income" dmnElementRef="_ir-income">
+        <di:waypoint x="520" y="260" />
+        <di:waypoint x="420" y="140" />
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="_edge-ar-policy" dmnElementRef="_ar-policy">
+        <di:waypoint x="620" y="100" />
+        <di:waypoint x="460" y="100" />
+      </dmndi:DMNEdge>
+    </dmndi:DMNDiagram>
+  </dmndi:DMNDI>
+</definitions>

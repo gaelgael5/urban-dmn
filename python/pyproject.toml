@@ -1,0 +1,29 @@
+[build-system]
+requires = [ "hatchling" ]
+build-backend = "hatchling.build"
+
+[project]
+name = "urban-dmn"
+dynamic = [ "version" ]
+description = "DMN decision editor web component (<urban-dmn>), served from FastAPI / Starlette"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.10"
+authors = [ { name = "urban-dmn contributors" } ]
+keywords = [ "dmn", "decision", "editor", "web-component", "fastapi", "starlette" ]
+dependencies = [
+  "starlette>=0.37"
+]
+
+[project.urls]
+Repository = "https://github.com/gaelgael5/urban-dmn"
+
+[tool.hatch.version]
+path = "urban_dmn/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = [ "urban_dmn" ]
+artifacts = [ "urban_dmn/static/**" ]
+
+[tool.hatch.build.targets.sdist]
+include = [ "urban_dmn/**", "README.md" ]
