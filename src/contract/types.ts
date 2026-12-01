@@ -1,6 +1,9 @@
 /**
  * Contract between the host page and the `<urban-dmn>` element.
+ * The frozen v1 surface is described in docs/contrat.md.
  */
+
+import type { UrbanDmnErrorCode } from '../errors.ts';
 
 /** Functional key of a host object. */
 export type ObjectKey = string;
@@ -158,7 +161,9 @@ export interface UrbanDmnApi {
   /**
    * Opens a DMN file. Any DMN 1.0 → 1.6 XML is accepted and upgraded
    * in memory to the latest version. An empty or invalid document
-   * does not throw: the element renders an error message instead.
+   * does not throw: the element renders an error message instead,
+   * fires `urban-dmn-error` (`document_vide` / `xml_invalide`) and
+   * exposes the failure in `lastError` / `lastErrorCode`.
    */
   setXml(xml: string, options?: SetXmlOptions): void;
 
@@ -259,4 +264,7 @@ export interface UrbanDmnApi {
 
   /** The parse error message, if the last `setXml` failed. */
   readonly lastError: string | undefined;
+
+  /** The error code, if the last `setXml` failed. */
+  readonly lastErrorCode: UrbanDmnErrorCode | undefined;
 }

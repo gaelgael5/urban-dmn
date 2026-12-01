@@ -9,6 +9,10 @@
  * tokens on `:root`, which never matches inside a shadow tree.
  */
 
+import {
+  PORTAL_ROOT_CLASSES, PROPERTIES_PANEL_SELECTORS
+} from './kie-coupling.ts';
+
 /** Rewrites document-level selectors to shadow-level ones. */
 export function scopeToShadow(css: string): string {
   return css
@@ -30,8 +34,7 @@ export function scopeToShadow(css: string): string {
  * dropped, so nothing applies to the host page's own content.
  */
 const PORTAL_ROOTS =
-  '.pf-v5-c-popover, .pf-v5-c-tooltip, .pf-v5-c-menu, ' +
-  '.pf-v5-c-backdrop, .pf-v5-c-dropdown__menu';
+  PORTAL_ROOT_CLASSES.map((name) => '.' + name).join(', ');
 
 const SAFE_PREFIX = /^\s*\.(pf-|kie-|react-flow|monaco|xterm|feel-)/;
 
@@ -254,8 +257,9 @@ const THEME_CSS = `
 
 /* L'hôte gère sa propre property grid : sur demande, le panneau de
  * propriétés interne de l'éditeur disparaît (bouton et tiroir). */
-.urban-dmn-no-properties .kie-dmn-editor--properties-panel-toggle-button,
-.urban-dmn-no-properties .pf-v5-c-drawer__panel {
+${ PROPERTIES_PANEL_SELECTORS
+    .map((selector) => '.urban-dmn-no-properties ' + selector)
+    .join(',\n') } {
   display: none;
 }
 
