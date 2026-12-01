@@ -58,7 +58,11 @@ poser_si_absent() {
 poser_si_absent COMPOSE_PROJECT_NAME "urban-dmn-demo"
 poser_si_absent URBAN_DMN_DEV_PORT "8321"
 poser_si_absent EXPOSE_PORTAL_URL "https://dev.yoops.org"
-poser_si_absent EXPOSE_WORKSPACE "admin-urban-dmn"
+# Nom du workspace côté portail (pas son id « admin-urban-dmn », qui
+# fait répondre 404 à /me/expositions). La ligne sed migre les .env
+# posés avec l'id par une version précédente de ce script.
+sed -i 's/^EXPOSE_WORKSPACE=admin-urban-dmn$/EXPOSE_WORKSPACE=urban-dmn/' "${ENV_FILE}"
+poser_si_absent EXPOSE_WORKSPACE "urban-dmn"
 set -a; . "${ENV_FILE}"; set +a
 
 # --- 3. Build + up (stack applicative seulement) ---
