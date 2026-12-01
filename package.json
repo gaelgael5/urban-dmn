@@ -1,6 +1,6 @@
 {
   "name": "urban-dmn",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "DMN decision editor web component built on Apache KIE's React DMN editor.",
   "type": "module",
   "license": "Apache-2.0",
@@ -30,6 +30,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "prebuild": "node scripts/check-kie-deep-imports.mjs",
     "build": "vite build && tsc -p tsconfig.build.json",
     "build:python": "node scripts/build-python-package.mjs",
     "build:site": "vite build && vite build --config site/vite.config.js",

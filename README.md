@@ -66,6 +66,26 @@ bkm, references }`. Pour créer un fichier neuf avant d'ouvrir
 l'éditeur : `UrbanDmnElement.emptyXml({ name, namespace })` rend un
 DMN minimal valide.
 
+## Contrat et erreurs
+
+La surface publique (attributs, propriétés, méthodes, événements,
+codes d'erreur, variables CSS, délégués) est **figée** dans
+[`docs/contrat.md`](docs/contrat.md), avec sa politique semver ; ce
+qui n'y figure pas est interne.
+
+Chaque erreur émet `urban-dmn-error` avec un **code stable** — l'hôte
+affiche ses propres messages sans parser les textes :
+
+```js
+editor.addEventListener("urban-dmn-error", (event) => {
+  const { code, operation } = event.detail;  // ex. "lecture_seule", "addReferencedNode"
+  afficherToast(messagesHote[code]);
+});
+```
+
+Les méthodes lèvent en plus une `UrbanDmnError` portant le même
+`code` ; `setXml` ne lève jamais (le code est dans `lastErrorCode`).
+
 ## Isolation et thème
 
 Le composant rend l'éditeur dans un **Shadow DOM** : ses 2,2 Mo de

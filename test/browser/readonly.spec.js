@@ -25,6 +25,16 @@ async function until(condition, { timeout = 15000, step = 100 } = {}) {
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// le contrat porte sur le CODE de l'erreur, jamais sur son libellé
+function codeOf(action) {
+  try {
+    action();
+  } catch (error) {
+    return error.code;
+  }
+  return 'aucune erreur';
+}
+
 let element;
 let onChange;
 
@@ -108,12 +118,12 @@ describe('lecture seule', () => {
 
   it('les API de modification refusent par une erreur nommée', () => {
     const baseline = element.getXml();
-    expect(() => element.addReferencedNode({ cle: 'OBJ-X' }))
-      .toThrow(/lecture seule/i);
-    expect(() => element.refreshReferencedNames([
-      { cle: 'OBJ-42', nom: 'X' } ])).toThrow(/lecture seule/i);
-    expect(() => element.setNodeStyle('_remise', { fond: '#ffffff' }))
-      .toThrow(/lecture seule/i);
+    expect(codeOf(() => element.addReferencedNode({ cle: 'OBJ-X' })))
+      .toBe('lecture_seule');
+    expect(codeOf(() => element.refreshReferencedNames([
+      { cle: 'OBJ-42', nom: 'X' } ]))).toBe('lecture_seule');
+    expect(codeOf(() => element.setNodeStyle('_remise', { fond: '#ffffff' })))
+      .toBe('lecture_seule');
     expect(element.getXml()).toBe(baseline);
     expect(element.references()).toEqual([]);
     expect(onChange).not.toHaveBeenCalled();
@@ -129,8 +139,8 @@ describe('lecture seule', () => {
     expect(element.references().map((r) => r.elementId)).toContain(id);
 
     element.readOnly = true;
-    expect(() => element.addReferencedNode({ cle: 'OBJ-Y' }))
-      .toThrow(/lecture seule/i);
+    expect(codeOf(() => element.addReferencedNode({ cle: 'OBJ-Y' })))
+      .toBe('lecture_seule');
   });
 
   it('fichier invalide en lecture seule : même message qu’en édition', async () => {

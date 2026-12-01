@@ -32,6 +32,15 @@ import {
   type UrbanDmnSummary
 } from '../contract/types.ts';
 import {
+  ERROR_EVENT,
+  UrbanDmnError,
+  type ErrorDetail,
+  type UrbanDmnErrorCode
+} from '../errors.ts';
+import {
+  BACK_TO_DIAGRAM_SELECTOR, SELECTED_NODE_SELECTOR
+} from './kie-coupling.ts';
+import {
   listReferences, referenceOf, refreshNames, setReferenceOn
 } from '../references.ts';
 import {
@@ -41,7 +50,7 @@ import { componentStyleSheet, editorStyleSheet } from './styles.ts';
 
 type State =
   | { kind: 'empty' }
-  | { kind: 'error'; message: string }
+  | { kind: 'error'; code: UrbanDmnErrorCode; message: string }
   | {
       kind: 'open';
       marshaller: DmnMarshaller<'latest'>;
@@ -79,15 +88,21 @@ function View(props: {
 
   return (
     <>
-      <DmnEditor
-        ref={props.editorRef}
-        model={state.model}
-        originalVersion={state.marshaller.originalVersion}
-        onModelChange={props.onModelChange}
-        onOpenedBoxedExpressionEditorNodeChange={props.onOpenedNodeChange}
-        isReadOnly={props.readOnly}
-        locale="en"
-      />
+      {/* l'éditeur KIE vit dans sa propre couche d'empilement : ses
+        * z-index internes (le tiroir PatternFly est à 100) ne peuvent
+        * plus passer au-dessus des commandes du composant. Surenchérir
+        * sur leurs valeurs recasserait à la prochaine version de KIE. */}
+      <div className="urban-dmn-editor-layer">
+        <DmnEditor
+          ref={props.editorRef}
+          model={state.model}
+          originalVersion={state.marshaller.originalVersion}
+          onModelChange={props.onModelChange}
+          onOpenedBoxedExpressionEditorNodeChange={props.onOpenedNodeChange}
+          isReadOnly={props.readOnly}
+          locale="en"
+        />
+      </div>
       {props.attachLabel !== null && (
         <div className="urban-dmn-attach-bar">
           <button type="button" onClick={props.onAttach}>
@@ -200,33 +215,42 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   }
 
   setXml(xml: string, options?: SetXmlOptions): void {
-    try {
-      if (!xml || xml.trim() === '') {
-        throw new Error('The document is empty.');
+    // contrat historique : setXml ne lève JAMAIS — un document
+    // illisible s'affiche en message dans le composant. L'erreur est
+    // donc seulement signalée (événement + lastErrorCode), pas levée.
+    let failure: { code: UrbanDmnErrorCode; message: string } | null = null;
+    if (!xml || xml.trim() === '') {
+      failure = { code: 'document_vide', message: 'The document is empty.' };
+    } else {
+      try {
+        const marshaller = getMarshaller(xml, { upgradeTo: 'latest' });
+        const model = normalize(marshaller.parser.parse());
+        if (options?.referencedObjects?.length) {
+          refreshNames(model.definitions, options.referencedObjects);
+        }
+        this.#state = { kind: 'open', marshaller, model };
+        // les styles de trait sont une présentation du document ouvert
+        this.#strokeStyles.clear();
+        this.#strokeSheet.replaceSync('');
+      } catch (error) {
+        failure = {
+          code: 'xml_invalide',
+          message: error instanceof Error ? error.message : String(error)
+        };
       }
-      const marshaller = getMarshaller(xml, { upgradeTo: 'latest' });
-      const model = normalize(marshaller.parser.parse());
-      if (options?.referencedObjects?.length) {
-        refreshNames(model.definitions, options.referencedObjects);
-      }
-      this.#state = { kind: 'open', marshaller, model };
-      // les styles de trait sont une présentation du document ouvert
-      this.#strokeStyles.clear();
-      this.#strokeSheet.replaceSync('');
-    } catch (error) {
-      this.#state = {
-        kind: 'error',
-        message: error instanceof Error ? error.message : String(error)
-      };
+    }
+    if (failure) {
+      this.#state = { kind: 'error', ...failure };
     }
     this.#render();
+    if (failure) {
+      this.#emitError(failure.code, failure.message, 'setXml');
+    }
   }
 
   getXml(): string {
-    if (this.#state.kind !== 'open') {
-      throw new Error('No DMN model is open.');
-    }
-    return this.#state.marshaller.builder.build(this.#state.model);
+    const state = this.#openState('getXml');
+    return state.marshaller.builder.build(state.model);
   }
 
   /** Les éléments du schéma actuellement sélectionnés. */
@@ -237,7 +261,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     const definitions = this.#state.model.definitions;
     const out: SelectedElement[] = [];
     for (const node of this.#shadow.querySelectorAll(
-      '.react-flow__node.selected')) {
+      SELECTED_NODE_SELECTOR)) {
       const raw = node.getAttribute('data-id') ?? '';
       const elementId = raw.startsWith('#') ? raw.slice(1) : raw;
       const pools = [
@@ -320,7 +344,9 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
           this.setElementReference(candidate.elementId, objet);
         }
       } catch {
-        // l'hôte a annulé ou échoué : rien ne change
+        // l'hôte a annulé ou son délégué a échoué : rien ne change, et
+        // c'est à l'hôte de le dire (c'est SA fenêtre de choix). Un
+        // échec du composant lui-même a déjà émis urban-dmn-error.
       }
     })();
   };
@@ -336,8 +362,9 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   }
 
   addReferencedNode(options: AddReferencedNodeOptions): string {
-    this.#assertWritable();
-    this.#openState();
+    const operation = 'addReferencedNode';
+    this.#assertWritable(operation);
+    this.#openState(operation);
     const name = options.nom
       ?? this.#delegates.resolveObjectName?.({
         cle: options.cle, type: options.type
@@ -365,7 +392,8 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       const element = (model.definitions.drgElement ?? []).find(
         (e) => e['@_id'] === id);
       if (!element) {
-        throw new Error('The created node was not found in the model.');
+        throw this.#fail('erreur_interne',
+          'The created node was not found in the model.', operation);
       }
       element['@_name'] = name;
       if ('variable' in element && element.variable) {
@@ -397,24 +425,31 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     elementId: string,
     objet: { cle: string; type?: string; nom?: string }
   ): void {
-    this.#assertWritable();
-    const state = this.#openState();
+    const operation = 'setElementReference';
+    this.#assertWritable(operation);
+    const state = this.#openState(operation);
     const element = (state.model.definitions.drgElement ?? []).find(
       (e) => e['@_id'] === elementId);
     if (!element) {
-      throw new Error('Élément introuvable : ' + elementId);
+      throw this.#fail('element_inconnu',
+        'No DMN element with id ' + elementId + '.', operation);
     }
     if (element.__$$element !== 'inputData'
       && element.__$$element !== 'knowledgeSource') {
-      throw new Error(
-        'Seules les Input Data et Knowledge Sources se rattachent '
-        + '(élément ' + element.__$$element + ').');
+      throw this.#fail('element_non_rattachable',
+        'Only Input Data and Knowledge Sources carry a host reference '
+        + '(element ' + elementId + ' is a ' + element.__$$element + ').',
+        operation);
     }
     this.#mutateModel((model) => {
       const target = (model.definitions.drgElement ?? []).find(
         (e) => e['@_id'] === elementId);
       if (!target) {
-        throw new Error('Élément introuvable : ' + elementId);
+        // le clone vient d'être fait depuis l'état vérifié juste au-
+        // dessus : l'absence ici est un défaut du composant
+        throw this.#fail('erreur_interne',
+          'Element ' + elementId + ' vanished from the cloned model.',
+          operation);
       }
       setReferenceOn(model.definitions, target, {
         cle: objet.cle, type: objet.type
@@ -434,12 +469,10 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
    * fichier) ; `traitStyle` est une présentation locale.
    */
   setNodeStyle(elementId: string, style: UrbanDmnNodeStyle): void {
-    this.#assertWritable();
-    const state = this.#openState();
-    if (!shapeOf(state.model.definitions, elementId)) {
-      throw new Error(
-        'Élément sans shape dans le diagramme : ' + elementId);
-    }
+    const operation = 'setNodeStyle';
+    this.#assertWritable(operation);
+    const state = this.#openState(operation);
+    this.#assertShape(state.model, elementId, operation);
     const { fond, trait, police, traitStyle } = style;
     if (fond !== undefined || trait !== undefined
       || police !== undefined) {
@@ -453,15 +486,34 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
 
   /** Le style courant d'un nœud du schéma. */
   getNodeStyle(elementId: string): UrbanDmnNodeStyle {
-    const state = this.#openState();
-    if (!shapeOf(state.model.definitions, elementId)) {
-      throw new Error(
-        'Élément sans shape dans le diagramme : ' + elementId);
-    }
+    const state = this.#openState('getNodeStyle');
+    this.#assertShape(state.model, elementId, 'getNodeStyle');
     return {
       ...dmndiStyleOf(state.model.definitions, elementId),
       traitStyle: this.#strokeStyles.get(elementId)
     };
+  }
+
+  /**
+   * Un id inconnu et un élément connu mais non dessiné sont deux
+   * fautes différentes pour l'hôte (coquille vs élément hors DRD) :
+   * deux codes distincts.
+   */
+  #assertShape(
+    model: Normalized<DmnLatestModel>, elementId: string, operation: string
+  ): void {
+    if (shapeOf(model.definitions, elementId)) {
+      return;
+    }
+    const exists = [
+      ...(model.definitions.drgElement ?? []),
+      ...(model.definitions.artifact ?? [])
+    ].some((e) => e['@_id'] === elementId);
+    throw exists
+      ? this.#fail('element_sans_forme',
+        'Element ' + elementId + ' has no shape in the diagram.', operation)
+      : this.#fail('element_inconnu',
+        'No DMN element with id ' + elementId + '.', operation);
   }
 
   #applyStrokeStyle(
@@ -480,7 +532,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   }
 
   references(): ReferenceEntry[] {
-    const state = this.#openState();
+    const state = this.#openState('references');
     return listReferences(state.model.definitions).map(
       ({ element, ref }) => ({
         ...ref,
@@ -494,7 +546,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
    * par l'éditeur embarqué.
    */
   async getDiagramSvg(): Promise<string> {
-    this.#openState();
+    this.#openState('getDiagramSvg');
     // l'éditeur rend undefined tant que son instance reactflow
     // n'est pas enregistrée (course au montage) : on insiste
     for (let attempt = 0; attempt < 300; attempt += 1) {
@@ -504,7 +556,8 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       }
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
-    throw new Error('L’éditeur n’a pas produit de SVG.');
+    throw this.#fail('editeur_indisponible',
+      'The editor produced no SVG in time.', 'getDiagramSvg');
   }
 
   /**
@@ -512,7 +565,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
    * (compteurs + références) — l'hôte ne parse jamais de DMN.
    */
   getSummary(): UrbanDmnSummary {
-    const state = this.#openState();
+    const state = this.#openState('getSummary');
     const elements = state.model.definitions.drgElement ?? [];
     const count = (kind: string) =>
       elements.filter((e) => e.__$$element === kind).length;
@@ -553,8 +606,8 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   }
 
   refreshReferencedNames(objects: ReadonlyArray<HostObject>): number {
-    this.#assertWritable();
-    const state = this.#openState();
+    this.#assertWritable('refreshReferencedNames');
+    const state = this.#openState('refreshReferencedNames');
     const probe = structuredClone(state.model);
     if (refreshNames(probe.definitions, objects) === 0) {
       return 0;
@@ -571,7 +624,8 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
    * id once the view is open.
    */
   async openDecisionTable(nodeId?: string): Promise<string> {
-    const state = this.#openState();
+    const operation = 'openDecisionTable';
+    const state = this.#openState(operation);
     const decisions = (state.model.definitions.drgElement ?? []).filter(
       (e) => e.__$$element === 'decision');
     const id = nodeId
@@ -579,7 +633,8 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
         (d) => d.expression?.__$$element === 'decisionTable')
         ?? decisions[0])?.['@_id'];
     if (!id) {
-      throw new Error('The model has no decision.');
+      throw this.#fail('aucune_decision',
+        'The model has no decision.', operation);
     }
     for (let attempt = 0; attempt < 60; attempt += 1) {
       if (this.#editorRef.current) {
@@ -588,7 +643,8 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       }
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
-    throw new Error('The editor did not mount.');
+    throw this.#fail('editeur_indisponible',
+      'The editor did not mount in time.', operation);
   }
 
   /**
@@ -598,7 +654,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
    */
   closeDecisionTable(): void {
     const back = this.#shadow.querySelector<HTMLElement>(
-      '.kie-dmn-editor--boxed-expression-back');
+      BACK_TO_DIAGRAM_SELECTOR);
     back?.click();
   }
 
@@ -617,17 +673,41 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     return this.#state.kind === 'error' ? this.#state.message : undefined;
   }
 
-  #openState() {
+  get lastErrorCode(): UrbanDmnErrorCode | undefined {
+    return this.#state.kind === 'error' ? this.#state.code : undefined;
+  }
+
+  /**
+   * Point unique de sortie en erreur : l'événement part AVANT que
+   * l'erreur ne soit levée, pour que l'hôte qui écoute l'événement
+   * (ses toasts) soit prévenu même quand l'appelant avale l'erreur.
+   */
+  #fail(
+    code: UrbanDmnErrorCode, message: string, operation: string
+  ): UrbanDmnError {
+    this.#emitError(code, message, operation);
+    return new UrbanDmnError(code, message, operation);
+  }
+
+  #emitError(
+    code: UrbanDmnErrorCode, message: string, operation: string
+  ): void {
+    this.dispatchEvent(new CustomEvent<ErrorDetail>(ERROR_EVENT, {
+      detail: { code, message, operation }
+    }));
+  }
+
+  #openState(operation: string) {
     if (this.#state.kind !== 'open') {
-      throw new Error('No DMN model is open.');
+      throw this.#fail('aucun_modele', 'No DMN model is open.', operation);
     }
     return this.#state;
   }
 
-  #assertWritable(): void {
+  #assertWritable(operation: string): void {
     if (this.#readOnly) {
-      throw new Error(
-        'Composant en lecture seule : modification refusée.');
+      throw this.#fail('lecture_seule',
+        'The component is read-only: modification refused.', operation);
     }
   }
 
@@ -639,7 +719,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
    * edit.
    */
   #mutateModel<T>(mutate: (model: Normalized<DmnLatestModel>) => T): T {
-    const state = this.#openState();
+    const state = this.#openState('mutateModel');
     const model = structuredClone(state.model);
     const result = mutate(model);
     this.#state = { ...state, model };

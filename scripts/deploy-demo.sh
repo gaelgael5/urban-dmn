@@ -11,16 +11,27 @@
 #   - pas de projet compose « annexes » : rien dont l'état ait de la
 #     valeur ;
 #   - pas de --resetdb / --delete-user : pas de base, pas de comptes ;
-#   - la déclaration d'exposition est un hook best-effort : elle ne
-#     s'exécute que si DECLARER_EXPOSITION_SH, EXPOSE_PORTAL_URL,
-#     EXPOSE_WORKSPACE et EXPOSE_HOST sont posés.
+#   - la déclaration à l'annuaire du portail est best-effort : elle ne
+#     s'exécute que si PORTAL_TOKEN (« <login>:<code TOTP> », outil MCP
+#     totp_code) est posé dans l'environnement. Un code ne vit que 30 s,
+#     moins qu'un build : on la rejoue seule avec --exposer-seulement.
+#
+# Usage : dev-deploy.sh [branche] [--exposer-seulement]
 
 set -euo pipefail
 
 APP_DIR="${APP_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 COMPOSE_FILE="${COMPOSE_FILE:-${APP_DIR}/demo/docker-compose.dev.yml}"
 ENV_FILE="${ENV_FILE:-${APP_DIR}/demo/.env}"
-BRANCH="${1:-${URBAN_DMN_BRANCH:-main}}"
+BRANCH="${URBAN_DMN_BRANCH:-main}"
+EXPOSE_ONLY=0
+for arg in "$@"; do
+  case "${arg}" in
+    --exposer-seulement) EXPOSE_ONLY=1 ;;
+    -*) echo "argument inconnu : ${arg}" >&2; exit 2 ;;
+    *) BRANCH="${arg}" ;;
+  esac
+done
 
 cd "${APP_DIR}"
 
@@ -33,7 +44,7 @@ if [ -d .git ] && [ "${URBAN_DMN_DEPLOY_REEXEC:-}" != "1" ]; then
   APRES="$(git rev-parse HEAD)"
   if [ "${AVANT}" != "${APRES}" ]; then
     echo "dépôt mis à jour (${AVANT:0:8} → ${APRES:0:8}) : ré-exécution"
-    URBAN_DMN_DEPLOY_REEXEC=1 exec bash "${BASH_SOURCE[0]}" "${BRANCH}"
+    URBAN_DMN_DEPLOY_REEXEC=1 exec bash "${BASH_SOURCE[0]}" "$@"
   fi
 fi
 
@@ -46,11 +57,21 @@ poser_si_absent() {
 }
 poser_si_absent COMPOSE_PROJECT_NAME "urban-dmn-demo"
 poser_si_absent URBAN_DMN_DEV_PORT "8321"
+poser_si_absent EXPOSE_PORTAL_URL "https://dev.yoops.org"
+# Nom du workspace côté portail (pas son id « admin-urban-dmn », qui
+# fait répondre 404 à /me/expositions). La ligne sed migre les .env
+# posés avec l'id par une version précédente de ce script.
+sed -i 's/^EXPOSE_WORKSPACE=admin-urban-dmn$/EXPOSE_WORKSPACE=urban-dmn/' "${ENV_FILE}"
+poser_si_absent EXPOSE_WORKSPACE "urban-dmn"
 set -a; . "${ENV_FILE}"; set +a
 
 # --- 3. Build + up (stack applicative seulement) ---
+# --exposer-seulement saute build/up mais garde le smoke : on ne
+# publie jamais une stack qui ne répond pas.
+if [ "${EXPOSE_ONLY}" != "1" ]; then
 docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" build
 docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" up -d
+fi
 
 # --- 4. Smoke : /health doit répondre, sinon le déploiement a raté ---
 URL="http://localhost:${URBAN_DMN_DEV_PORT}/health"
@@ -68,18 +89,24 @@ if [ "${SMOKE_OK:-}" != "1" ]; then
   exit 1
 fi
 
-# --- 5. Déclaration du service exposé (best-effort, après le smoke).
-#        Une entrée par service ; silencieux si non configuré. ---
-if [ -n "${DECLARER_EXPOSITION_SH:-}" ] && [ -n "${EXPOSE_PORTAL_URL:-}" ] \
-   && [ -n "${EXPOSE_WORKSPACE:-}" ] && [ -n "${EXPOSE_HOST:-}" ]; then
-  IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
-  PORTAL_TOKEN="${PORTAL_TOKEN:-}" bash "${DECLARER_EXPOSITION_SH}" \
+# --- 5. Déclaration à l'annuaire du portail (best-effort, après le
+#        smoke). Voie TOTP (--me) : enregistrée sous le workspace de
+#        l'appelant authentifié, jamais avec un jeton admin. Le portail
+#        n'accepte en voie TOTP qu'une IP du mesh (100.64.0.0/10) ou
+#        celle d'une machine qu'il connaît — l'IP LAN est refusée (422).
+if [ -n "${PORTAL_TOKEN:-}" ]; then
+  IPS="$(hostname -I 2>/dev/null)"
+  IP="$(tr ' ' '\n' <<<"${IPS}" | grep -E '^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.' | head -1)"
+  [ -n "${IP}" ] || IP="$(awk '{print $1}' <<<"${IPS}")"
+  bash "${APP_DIR}/scripts/declarer-exposition.sh" --me \
     --portal "${EXPOSE_PORTAL_URL}" \
     --workspace "${EXPOSE_WORKSPACE}" \
     --service "${COMPOSE_PROJECT_NAME}" \
     --target-host "${IP}" \
     --target-port "${URBAN_DMN_DEV_PORT}" \
-    --host "${EXPOSE_HOST}" || true
+    --host "$(hostname)" || true
+else
+  echo "PORTAL_TOKEN absent : pas de déclaration à l'annuaire (relancer avec un code TOTP et --exposer-seulement)"
 fi
 
 echo "déploiement terminé : http://localhost:${URBAN_DMN_DEV_PORT}/"

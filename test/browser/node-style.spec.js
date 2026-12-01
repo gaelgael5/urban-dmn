@@ -83,7 +83,7 @@ describe('styles de nœud (DMNDI)', () => {
     const before = element.getXml();
     expect(() =>
       element.setNodeStyle('_nexiste-pas', { fond: '#ffffff' })
-    ).toThrow(/shape/i);
+    ).toThrow(expect.objectContaining({ code: 'element_inconnu' }));
     expect(element.getXml()).toBe(before);
   });
 
