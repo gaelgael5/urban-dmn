@@ -36,6 +36,15 @@ Ajouts (aucune rupture de la surface 0.1.x) :
 - **Coloration sémantique** : `setNodeStyle` / `getNodeStyle`
   (couleurs en DMNDI, dans le fichier) et délégué `resolveNodeStyle`.
 
+Correctif :
+
+- **La commande « Rattacher » est de nouveau visible et cliquable à
+  la souris** : la surface du schéma de KIE la recouvrait (le tiroir
+  PatternFly forme une couche à z-index 100). L'éditeur KIE vit
+  désormais dans sa propre couche d'empilement, sous les commandes du
+  composant. Gardé par un test en vrai clic de souris
+  (`test/browser/attach-visible.spec.js`).
+
 Changements de comportement à connaître (hors contrat, mais visibles) :
 
 - Les **messages d'erreur** sont désormais tous en anglais. Ils ne

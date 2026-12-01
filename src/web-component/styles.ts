@@ -263,14 +263,26 @@ ${ PROPERTIES_PANEL_SELECTORS
   display: none;
 }
 
+/* Couche de l'éditeur KIE : un contexte d'empilement à z-index 0,
+ * pour que rien de ce que KIE empile (tiroir PatternFly à 100…) ne
+ * recouvre les commandes du composant, posées au-dessus. */
+.urban-dmn-editor-layer {
+  position: relative;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+}
+
 /* La commande « Rattacher » (délégué attach de l'hôte) : visible
  * dès qu'une Input Data ou une Knowledge Source est sélectionnée,
- * sans menu caché, insensible au pan/zoom du schéma. */
+ * sans menu caché, insensible au pan/zoom du schéma. Au-dessus de
+ * la couche de l'éditeur (z-index 1 > 0), quelle que soit la façon
+ * dont KIE empile ses propres éléments. */
 .urban-dmn-attach-bar {
   position: absolute;
   left: 12px;
   bottom: 12px;
-  z-index: 50;
+  z-index: 1;
 }
 
 .urban-dmn-attach-bar button {

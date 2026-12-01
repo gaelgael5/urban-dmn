@@ -88,15 +88,21 @@ function View(props: {
 
   return (
     <>
-      <DmnEditor
-        ref={props.editorRef}
-        model={state.model}
-        originalVersion={state.marshaller.originalVersion}
-        onModelChange={props.onModelChange}
-        onOpenedBoxedExpressionEditorNodeChange={props.onOpenedNodeChange}
-        isReadOnly={props.readOnly}
-        locale="en"
-      />
+      {/* l'éditeur KIE vit dans sa propre couche d'empilement : ses
+        * z-index internes (le tiroir PatternFly est à 100) ne peuvent
+        * plus passer au-dessus des commandes du composant. Surenchérir
+        * sur leurs valeurs recasserait à la prochaine version de KIE. */}
+      <div className="urban-dmn-editor-layer">
+        <DmnEditor
+          ref={props.editorRef}
+          model={state.model}
+          originalVersion={state.marshaller.originalVersion}
+          onModelChange={props.onModelChange}
+          onOpenedBoxedExpressionEditorNodeChange={props.onOpenedNodeChange}
+          isReadOnly={props.readOnly}
+          locale="en"
+        />
+      </div>
       {props.attachLabel !== null && (
         <div className="urban-dmn-attach-bar">
           <button type="button" onClick={props.onAttach}>
