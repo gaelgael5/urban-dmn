@@ -4,7 +4,7 @@ Politique de version : semver, sur la surface décrite par
 [`docs/contrat.md`](docs/contrat.md) — une rupture de ce contrat
 impose une version majeure et est annoncée ici.
 
-## 0.2.0 — non publiée
+## 0.2.0 — 1er décembre 2026
 
 **Gel du contrat v1** : la surface publique est décrite et figée par
 [`docs/contrat.md`](docs/contrat.md) ; ce qui n'y figure pas est
