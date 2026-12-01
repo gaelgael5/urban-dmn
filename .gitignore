@@ -8,3 +8,4 @@ __pycache__/
 python/urban_dmn/static/
 python/dist/
 *.egg-info/
+demo/.env
