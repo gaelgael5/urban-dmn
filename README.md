@@ -180,6 +180,7 @@ editor.delegates = {
 };
 
 // boîte à outils côté hôte : poser un objet crée une Input Data
+// (kind : "inputData" par défaut, "knowledgeSource", "decision", "bkm")
 editor.addReferencedNode({ cle: "OBJ-42", type: "business-object",
                            position: { x: 640, y: 260 } });
 

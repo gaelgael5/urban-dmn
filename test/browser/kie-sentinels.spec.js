@@ -256,6 +256,7 @@ describe('sentinelles KIE', () => {
       + 'sans eux, setXml ne cadre plus la vue sur le dessin.';
     sentinel(element.shadowRoot.querySelector(NODE_SELECTOR),
       `les nœuds ne sont plus des \`${ NODE_SELECTOR }\`.`, reparer);
+    await eventually(() => element.shadowRoot.querySelector(FIT_VIEW_SELECTOR));
     const button = element.shadowRoot.querySelector(FIT_VIEW_SELECTOR);
     sentinel(button, `le bouton \`${ FIT_VIEW_SELECTOR }\` a disparu.`, reparer);
     const viewport = element.shadowRoot.querySelector(VIEWPORT_SELECTOR);

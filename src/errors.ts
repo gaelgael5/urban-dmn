@@ -25,7 +25,10 @@ export type UrbanDmnErrorCode =
   | 'lecture_seule'
   /** No DMN element has the given id. */
   | 'element_inconnu'
-  /** Only Input Data and Knowledge Sources carry a host reference. */
+  /**
+   * Only Input Data, Knowledge Sources, Decisions and BKMs carry a
+   * host reference.
+   */
   | 'element_non_rattachable'
   /** The property does not exist for this element nature. */
   | 'propriete_inconnue'

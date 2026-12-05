@@ -29,6 +29,9 @@
   <knowledgeSource id="_politique" name="Politique" locationURI="https://intranet.example/politique">
     <type>Note de service</type>
   </knowledgeSource>
+  <decisionService id="_service" name="Service">
+    <variable id="_service-var" name="Service" />
+  </decisionService>
   <textAnnotation id="_note">
     <text>À revoir</text>
   </textAnnotation>
@@ -38,6 +41,7 @@
       <dmndi:DMNShape id="_s2" dmnElementRef="_remise"><dc:Bounds x="40" y="40" width="160" height="80" /></dmndi:DMNShape>
       <dmndi:DMNShape id="_s3" dmnElementRef="_bareme"><dc:Bounds x="300" y="40" width="160" height="80" /></dmndi:DMNShape>
       <dmndi:DMNShape id="_s4" dmnElementRef="_politique"><dc:Bounds x="300" y="240" width="160" height="80" /></dmndi:DMNShape>
+      <dmndi:DMNShape id="_s6" dmnElementRef="_service" isCollapsed="true"><dc:Bounds x="540" y="240" width="160" height="80" /></dmndi:DMNShape>
       <dmndi:DMNShape id="_s5" dmnElementRef="_note"><dc:Bounds x="540" y="40" width="200" height="60" /></dmndi:DMNShape>
     </dmndi:DMNDiagram>
   </dmndi:DMNDI>

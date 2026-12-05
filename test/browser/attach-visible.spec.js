@@ -107,15 +107,16 @@ describe('commande « Rattacher » visible et cliquable', () => {
       });
   }
 
-  it('désélection, décision ou lecture seule : la commande disparaît',
+  it('décision : la commande suit la sélection ; lecture seule : elle disparaît',
     async () => {
       await monter({ width: 1440, height: 900 });
       element.delegates = { attach: async () => null };
       await selectionnerALaSouris('_client');
       await until(() => bouton());
 
+      // une décision est rattachable depuis la 0.4.0 (ticket b8842c99)
       await selectionnerALaSouris('_remise');
-      await until(() => !bouton());
+      await until(() => bouton()?.textContent.includes('Remise accordée'));
 
       await selectionnerALaSouris('_client');
       await until(() => bouton());

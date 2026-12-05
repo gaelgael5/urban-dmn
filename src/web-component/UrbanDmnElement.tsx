@@ -30,6 +30,7 @@ import {
   type PropertyChoices,
   type HostObject,
   type ReferenceEntry,
+  type ReferencedKind,
   type SetXmlOptions,
   type UrbanDmnApi,
   type UrbanDmnDelegates,
@@ -68,6 +69,21 @@ import {
   type ExportResult
 } from '../export/types.ts';
 
+/**
+ * La nature rattachable (vocabulaire du contrat) d'une nature DMN,
+ * ou null. `bkm` est le nom court du contrat, comme dans la palette
+ * de KIE (NODE_TYPES.bkm) ; le fichier dit `businessKnowledgeModel`.
+ */
+function referencedKindOf(nature: string): ReferencedKind | null {
+  switch (nature) {
+  case 'inputData': return 'inputData';
+  case 'knowledgeSource': return 'knowledgeSource';
+  case 'decision': return 'decision';
+  case 'businessKnowledgeModel': return 'bkm';
+  default: return null;
+  }
+}
+
 type State =
   | { kind: 'empty' }
   | { kind: 'error'; code: UrbanDmnErrorCode; message: string }
@@ -85,8 +101,17 @@ function View(props: {
   onModelChange: (model: Normalized<DmnLatestModel>) => void;
   editorRef: React.Ref<DmnEditorRef>;
   onOpenedNodeChange: (nodeId: string | undefined) => void;
+  onModelCommitted: (model: Normalized<DmnLatestModel> | null) => void;
 }) {
   const { state } = props;
+  const committed = state.kind === 'open' ? state.model : null;
+  const { onModelCommitted } = props;
+  // effet du PARENT : React le joue après ceux de DmnEditor, dont
+  // celui qui recopie la prop `model` dans le magasin de KIE — à ce
+  // moment, KIE connaît ce modèle
+  React.useEffect(() => {
+    onModelCommitted(committed);
+  }, [ committed, onModelCommitted ]);
 
   if (state.kind === 'empty') {
     return (
@@ -483,9 +508,10 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   }
 
   /**
-   * L'élément rattachable visé par la commande « Rattacher » : une
-   * seule Input Data ou Knowledge Source sélectionnée, un délégué
-   * `attach` fourni, et pas de lecture seule.
+   * L'élément rattachable visé par la commande « Rattacher » : un
+   * seul élément rattachable sélectionné (Input Data, Knowledge
+   * Source, Decision, BKM), un délégué `attach` fourni, et pas de
+   * lecture seule.
    */
   #attachCandidate(): SelectedElement | null {
     if (this.#readOnly || !this.#delegates.attach) {
@@ -496,10 +522,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       return null;
     }
     const candidate = selection[0];
-    return candidate.nature === 'inputData'
-      || candidate.nature === 'knowledgeSource'
-      ? candidate
-      : null;
+    return referencedKindOf(candidate.nature) ? candidate : null;
   }
 
   #onAttach = (): void => {
@@ -511,7 +534,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       try {
         const objet = await this.#delegates.attach?.({
           elementId: candidate.elementId,
-          kind: candidate.nature as 'inputData' | 'knowledgeSource',
+          kind: referencedKindOf(candidate.nature) as ReferencedKind,
           reference: candidate.reference
         });
         if (objet) {
@@ -690,16 +713,20 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     const operation = 'setElementReference';
     this.#assertWritable(operation);
     const state = this.#openState(operation);
-    const element = (state.model.definitions.drgElement ?? []).find(
-      (e) => e['@_id'] === elementId);
+    // une annotation (artefact) est un élément connu mais non
+    // rattachable : le dire comme tel, pas « inconnu »
+    const element = [
+      ...(state.model.definitions.drgElement ?? []),
+      ...(state.model.definitions.artifact ?? [])
+    ].find((e) => e['@_id'] === elementId);
     if (!element) {
       throw this.#fail('element_inconnu',
         'No DMN element with id ' + elementId + '.', operation);
     }
-    if (element.__$$element !== 'inputData'
-      && element.__$$element !== 'knowledgeSource') {
+    if (!referencedKindOf(element.__$$element)) {
       throw this.#fail('element_non_rattachable',
-        'Only Input Data and Knowledge Sources carry a host reference '
+        'Only Input Data, Knowledge Sources, Decisions and BKMs carry a '
+        + 'host reference '
         + '(element ' + elementId + ' is a ' + element.__$$element + ').',
         operation);
     }
@@ -948,7 +975,12 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
         'The model has no decision.', operation);
     }
     for (let attempt = 0; attempt < 60; attempt += 1) {
-      if (this.#editorRef.current) {
+      // attendre que KIE ait reçu le modèle courant : une décision
+      // créée juste avant (addReferencedNode) n'existe pas encore
+      // pour lui, et l'ouvrir le ferait planter (rendu React
+      // asynchrone)
+      if (this.#editorRef.current && this.#state.kind === 'open'
+        && this.#committedModel === this.#state.model) {
         this.#editorRef.current.openBoxedExpressionEditor(id);
         return id;
       }
@@ -1059,6 +1091,13 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     }
   };
 
+  /** Le dernier modèle que l'éditeur KIE a effectivement reçu. */
+  #committedModel: Normalized<DmnLatestModel> | null = null;
+
+  #onModelCommitted = (model: Normalized<DmnLatestModel> | null): void => {
+    this.#committedModel = model;
+  };
+
   #onOpenedNodeChange = (nodeId: string | undefined): void => {
     if (nodeId === this.#openedNodeId) {
       return;
@@ -1086,6 +1125,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
         onModelChange={this.#onModelChange}
         editorRef={this.#editorRef}
         onOpenedNodeChange={this.#onOpenedNodeChange}
+        onModelCommitted={this.#onModelCommitted}
       />
     );
   }

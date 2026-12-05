@@ -17,6 +17,13 @@ export interface HostObjectRef {
   type?: string;
 }
 
+/**
+ * DMN natures that can carry a host reference: Input Data, Knowledge
+ * Source, Decision and Business Knowledge Model (`bkm`). Decision
+ * services and text annotations cannot.
+ */
+export type ReferencedKind = 'inputData' | 'knowledgeSource' | 'decision' | 'bkm';
+
 /** A host object with its display name. */
 export interface HostObject extends HostObjectRef {
   nom: string;
@@ -59,13 +66,13 @@ export interface UrbanDmnDelegates {
    * undefined leaves the stock appearance.
    */
   resolveNodeStyle?(
-    ref: HostObjectRef & { kind: 'inputData' | 'knowledgeSource' }
+    ref: HostObjectRef & { kind: ReferencedKind }
   ): UrbanDmnNodeStyle | undefined;
 
   /**
    * Attach-after-the-fact (same philosophy as urban-bpmn): called
    * when the user activates the « Rattacher » command on a selected
-   * Input Data or Knowledge Source. The host opens its own object
+   * Input Data, Knowledge Source, Decision or BKM. The host opens its own object
    * chooser and resolves with the chosen object, or null to change
    * nothing. The component then sets (or replaces) the element's
    * reference and renames it. The command only exists when this
@@ -78,15 +85,19 @@ export interface UrbanDmnDelegates {
 /** What the `attach` delegate receives. */
 export interface AttachContext {
   elementId: string;
-  kind: 'inputData' | 'knowledgeSource';
+  kind: ReferencedKind;
   /** The element's current reference, if it already has one. */
   reference?: HostObjectRef;
 }
 
 /** Options of `UrbanDmnApi.addReferencedNode`. */
 export interface AddReferencedNodeOptions extends HostObjectRef {
-  /** DMN element to create. Default: 'inputData'. */
-  kind?: 'inputData' | 'knowledgeSource';
+  /**
+   * DMN element to create. Default: 'inputData'. A `decision` or a
+   * `bkm` is created like from the editor's palette (no expression
+   * yet: the user picks one when opening it).
+   */
+  kind?: ReferencedKind;
   /** Display name; defaults to the delegate, then to the key. */
   nom?: string;
   /**

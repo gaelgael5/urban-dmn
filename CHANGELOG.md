@@ -20,6 +20,11 @@ Corrections :
   extérieur et se fermait avant de le recevoir. Le langage
   d'expression choisi est maintenant écrit dans le fichier et émet
   `urban-dmn-change`.
+- `openDecisionTable(id)` juste après la création de la décision
+  (`addReferencedNode`) faisait planter l'éditeur : il attend
+  maintenant que l'éditeur ait reçu le modèle.
+- `setElementReference` sur une annotation de texte répond
+  `element_non_rattachable` (et non plus `element_inconnu`).
 
 Ajouts :
 
@@ -30,6 +35,11 @@ Ajouts :
   `getPropertyChoices` (types de donnée et langages d'expression,
   libellé lisible + URI). Nouveaux codes d'erreur
   `propriete_inconnue`, `valeur_invalide`.
+- **Decision et BKM rattachables** à un objet de l'hôte, comme les
+  Input Data et Knowledge Sources : `kind` accepte `decision` et `bkm`
+  dans `addReferencedNode`, le délégué `attach` (commande
+  « Rattacher »), `resolveNodeStyle` et `setElementReference`. Valeur
+  par défaut inchangée (`inputData`).
 - **`setXml` cadre la vue sur tout le dessin** (zoom ≤ 100 %), au
   lieu de l'ouvrir sur l'origine : un dessin loin de l'origine ne
   donne plus un écran vide. Sans `urban-dmn-change`, sans toucher

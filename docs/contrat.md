@@ -88,8 +88,8 @@ l'appelant avale l'exception.
 |---|---|---|
 | `setXml(xml, options?)` | `void` — **ne lève jamais** : un document illisible s'affiche en message dans le composant, émet l'événement et renseigne `lastError` / `lastErrorCode`. Accepte DMN 1.0 → 1.6, mis à niveau en mémoire. `options.referencedObjects` renomme les éléments rattachés. La vue du schéma est **cadrée sur tout le dessin** (zoom ≤ 100 %), sans `urban-dmn-change` ; un élément caché au moment du `setXml` est cadré quand il devient visible | `document_vide`, `xml_invalide` (par événement) |
 | `getXml()` | `string` — DMN 1.6, DMNDI compris | `aucun_modele` |
-| `addReferencedNode(options)` | `string` — id de l'Input Data (ou Knowledge Source) créée, rattachée à l'objet hôte. Sans `options.position`, posée au centre de la partie visible du schéma ((80, 80) si le schéma n'est pas affiché) | `lecture_seule`, `aucun_modele` |
-| `setElementReference(elementId, objet)` | `void` — pose ou remplace la référence d'une Input Data / Knowledge Source existante ; renomme si `objet.nom` | `lecture_seule`, `aucun_modele`, `element_inconnu`, `element_non_rattachable` |
+| `addReferencedNode(options)` | `string` — id de l'élément créé, rattaché à l'objet hôte : `options.kind` (`ReferencedKind`) vaut `inputData` (défaut), `knowledgeSource`, `decision` ou `bkm` ; une Decision ou un BKM naît comme depuis la palette, sans expression (l'utilisateur la choisit en l'ouvrant). Sans `options.position`, posée au centre de la partie visible du schéma ((80, 80) si le schéma n'est pas affiché) | `lecture_seule`, `aucun_modele` |
+| `setElementReference(elementId, objet)` | `void` — pose ou remplace la référence d'une Input Data, Knowledge Source, Decision ou BKM existante ; renomme si `objet.nom` | `lecture_seule`, `aucun_modele`, `element_inconnu`, `element_non_rattachable` |
 | `references()` | `ReferenceEntry[]` | `aucun_modele` |
 | `refreshReferencedNames(objets)` | `number` — éléments renommés | `lecture_seule`, `aucun_modele` |
 | `setNodeStyle(elementId, style)` | `void` — couleurs écrites dans le DMNDI (elles voyagent dans le fichier) ; `traitStyle` est une présentation locale | `lecture_seule`, `aucun_modele`, `element_inconnu`, `element_sans_forme` |
@@ -131,7 +131,7 @@ stable ; le message est indicatif.
 | `aucun_modele` | l'opération exige un modèle ouvert, il n'y en a pas |
 | `lecture_seule` | l'opération modifierait le modèle, en lecture seule |
 | `element_inconnu` | aucun élément DMN ne porte cet id |
-| `element_non_rattachable` | seules les Input Data et Knowledge Sources portent une référence hôte |
+| `element_non_rattachable` | seules les Input Data, Knowledge Sources, Decisions et BKM portent une référence hôte (pas un service de décision, ni une annotation) |
 | `propriete_inconnue` | la propriété n'existe pas pour cette nature d'élément (ou pour le modèle) |
 | `valeur_invalide` | valeur refusée : nom vide, type de donnée inconnu, langage d'expression qui n'est pas une URI, valeur non textuelle |
 | `element_sans_forme` | l'élément existe mais n'est pas dessiné dans le schéma |
@@ -227,7 +227,7 @@ il le lui demande.
 |---|---|---|
 | `resolveObjectName({ cle, type })` | un nœud rattaché est créé sans nom | le nom affiché, ou `undefined` (repli : la clé) |
 | `resolveNodeStyle({ cle, type, kind })` | un nœud rattaché est créé sans style | le style de naissance, ou `undefined` (apparence d'origine) |
-| `attach({ elementId, kind, reference? })` | l'utilisateur active la commande « Rattacher » sur une Input Data / Knowledge Source sélectionnée | l'objet choisi (`HostObject`, éventuellement par promesse), ou `null` pour ne rien changer. La commande n'existe que si ce délégué est fourni, et jamais en lecture seule. Un rejet du délégué est traité comme une annulation (c'est à l'hôte d'en informer l'utilisateur) |
+| `attach({ elementId, kind, reference? })` | l'utilisateur active la commande « Rattacher » sur une Input Data, Knowledge Source, Decision ou BKM sélectionnée (`kind` : `ReferencedKind`) | l'objet choisi (`HostObject`, éventuellement par promesse), ou `null` pour ne rien changer. La commande n'existe que si ce délégué est fourni, et jamais en lecture seule. Un rejet du délégué est traité comme une annulation (c'est à l'hôte d'en informer l'utilisateur) |
 
 ## Format de fichier : la référence hôte
 

@@ -16,6 +16,16 @@ const CATALOGUE = [
     cle: 'CON-POLITIQUE-COMMERCIALE', type: 'constraint',
     nom: 'Politique commerciale', kind: 'knowledgeSource',
     style: { fond: '#f7ecd7', trait: '#c9a227' }
+  },
+  {
+    cle: 'REG-REMISE-FIDELITE', type: 'business-rule',
+    nom: 'Remise fidélité', kind: 'decision',
+    style: { fond: '#e9f2f1', trait: '#0f5c55' }
+  },
+  {
+    cle: 'BAR-TARIFS', type: 'reference-table',
+    nom: 'Barème des tarifs', kind: 'bkm',
+    style: { fond: '#efe7f7', trait: '#6b4fa0' }
   }
 ];
 
