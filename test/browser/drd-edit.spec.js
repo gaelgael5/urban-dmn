@@ -132,12 +132,18 @@ function expectVisible(id) {
 async function glisser(cible, from, to) {
   const opts = (p, buttons) => ({ bubbles: true, composed: true, cancelable: true,
     view: window, button: 0, buttons, clientX: p.x, clientY: p.y });
+  // un geste à vitesse humaine : React Flow traite les mouvements par
+  // images ; trop rapide, sous charge, le relâchement arrive avant que
+  // le dernier mouvement soit pris en compte
   cible.dispatchEvent(new MouseEvent('mousedown', opts(from, 1)));
-  for (let i = 1; i <= 5; i++) {
-    const p = { x: from.x + (to.x - from.x) * i / 5, y: from.y + (to.y - from.y) * i / 5 };
-    (sr().elementFromPoint(p.x, p.y) ?? cible).dispatchEvent(new MouseEvent("mousemove", opts(p, 1)));
-    await wait(16);
+  await wait(50);
+  const steps = 10;
+  for (let i = 1; i <= steps; i++) {
+    const p = { x: from.x + (to.x - from.x) * i / steps, y: from.y + (to.y - from.y) * i / steps };
+    (sr().elementFromPoint(p.x, p.y) ?? cible).dispatchEvent(new MouseEvent('mousemove', opts(p, 1)));
+    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 10)));
   }
+  await wait(100); // un temps d'arrêt sur la cible, comme à la main
   (sr().elementFromPoint(to.x, to.y) ?? cible).dispatchEvent(new MouseEvent('mouseup', opts(to, 0)));
   await wait(300);
 }

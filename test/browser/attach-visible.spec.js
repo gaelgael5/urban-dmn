@@ -37,13 +37,12 @@ afterEach(() => {
 });
 
 /** Monte l'éditeur plein cadre, comme dans une page d'hôte. */
-async function monter({ width, height, hidePropertiesPanel = false }) {
+async function monter({ width, height }) {
   await page.viewport(width, height);
   document.body.style.margin = '0';
   element = document.createElement('urban-dmn');
   element.style.width = '100vw';
   element.style.height = '100vh';
-  element.hidePropertiesPanel = hidePropertiesPanel;
   document.body.appendChild(element);
   element.setXml(remise);
   await until(() => element.shadowRoot.querySelector(
@@ -91,8 +90,6 @@ const CAS = [
     nodeId: '_client' },
   { titre: 'Knowledge Source, 1440 × 900', width: 1440, height: 900,
     nodeId: '_politique' },
-  { titre: 'panneau de propriétés caché', width: 1440, height: 900,
-    nodeId: '_client', hidePropertiesPanel: true },
   { titre: 'fenêtre basse 1280 × 720', width: 1280, height: 720,
     nodeId: '_client' }
 ];

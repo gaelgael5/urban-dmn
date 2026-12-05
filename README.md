@@ -1,25 +1,27 @@
 # urban-dmn
 
-Éditeur de décisions **DMN** en composant web (`<urban-dmn>`), construit
-sur l'éditeur DMN React d'[Apache KIE](https://github.com/apache/incubator-kie-tools),
-et livré en **paquet Python** servi depuis FastAPI / Starlette.
+Éditeur de décisions **DMN** en composant web (`<urban-dmn>`) : le
+**schéma des exigences de décision** (DRD) et la **table de décision**,
+dessinés par le composant lui-même, en français — et livré en **paquet
+Python** servi depuis FastAPI / Starlette. Il sert à **décrire** un
+métier : rien n'est exécuté, les cellules des tables sont du texte
+libre.
 
 **Démonstration** : https://gaelgael5.github.io/urban-dmn/ ·
 **PyPI** : https://pypi.org/project/urban-dmn/ (`pip install urban-dmn`)
 
-> Étude de faisabilité conclue — rapport et recommandation dans
-> [`docs/faisabilite.md`](docs/faisabilite.md) (verdict : l'éditeur
-> KIE se monte en bibliothèque React ordinaire ; option recommandée :
-> l'éditeur complet enveloppé).
+> Jusqu'à la 0.3.0, le composant enveloppait l'éditeur DMN d'Apache
+> KIE (étude dans [`docs/faisabilite.md`](docs/faisabilite.md)). Depuis
+> la **1.0.0**, il a son propre éditeur : chaque besoin d'intégration
+> devenait un contournement des internes de KIE (voir `CHANGELOG.md`).
 
 ## Ce que fait le dépôt
 
-- **Front React + TypeScript** : le composant `<urban-dmn>` monte
-  l'éditeur DMN d'Apache KIE (`@kie-tools/dmn-editor`) et lit/écrit le
-  XML DMN avec `@kie-tools/dmn-marshaller`. Les paquets KIE sont des
-  **dépendances npm ordinaires** : aucun code KIE n'est recopié ni
-  modifié.
-- **Paquet Python `urban-dmn`** : embarque le JS et le CSS construits
+- **Front React + TypeScript** : le composant `<urban-dmn>` dessine
+  le schéma avec React Flow et la table en HTML, et lit/écrit le XML
+  DMN avec le marshaller d'Apache KIE (`@kie-tools/dmn-marshaller`),
+  dépendance npm ordinaire.
+- **Paquet Python `urban-dmn`** : embarque le JS construit
   et les sert depuis une application FastAPI / Starlette :
 
   ```python
@@ -30,8 +32,9 @@ et livré en **paquet Python** servi depuis FastAPI / Starlette.
   urban_dmn.mount(app, "/api/dmn")
   ```
 
-  La page charge ensuite `/api/dmn/urban-dmn.js` (module ES) et
-  `/api/dmn/urban-dmn.css`, puis utilise l'élément `<urban-dmn>` :
+  La page charge ensuite `/api/dmn/urban-dmn.js` (module ES) — et,
+  facultatif, `/api/dmn/urban-dmn.css` (taille de l'élément) — puis
+  utilise l'élément `<urban-dmn>` :
 
   ```html
   <link rel="stylesheet" href="/api/dmn/urban-dmn.css" />
@@ -139,13 +142,26 @@ editor.addEventListener("urban-dmn-error", (event) => {
 Les méthodes lèvent en plus une `UrbanDmnError` portant le même
 `code` ; `setXml` ne lève jamais (le code est dans `lastErrorCode`).
 
+## Éditer
+
+Dans le composant (hors lecture seule) :
+
+- **schéma** : palette (glisser ou cliquer), relier depuis le point de
+  liaison d'un nœud (le type de lien suit la norme DMN), déplacer,
+  redimensionner, renommer (double-clic), supprimer (Suppr) ;
+  « Ouvrir la table » sur une décision sélectionnée ;
+- **table** : cellules en texte libre (Entrée valide, Maj+Entrée va à
+  la ligne, Échap annule), règles et colonnes, politique de résultat ;
+- **annuler / rétablir** : Ctrl+Z, Ctrl+Y, et deux boutons. Une
+  écriture de l'hôte par l'API s'annule comme un geste.
+
+Chaque modification émet un `urban-dmn-change`.
+
 ## Isolation et thème
 
-Le composant rend l'éditeur dans un **Shadow DOM** : ses 2,2 Mo de
-CSS (PatternFly…) ne touchent pas la page hôte, et les styles de la
-page n'altèrent pas l'éditeur. Les panneaux flottants portés dans
-`document.body` (popover « Overlays »…) sont stylés par une feuille
-document confinée aux classes propriétaires (`.pf-*`, `.kie-*`…).
+Le composant se rend dans un **Shadow DOM** : ses styles ne touchent
+pas la page hôte, et les styles de la page n'altèrent pas l'éditeur.
+Rien n'est chargé ni ajouté au document.
 
 Le thème se règle par variables CSS sur l'élément :
 
@@ -158,16 +174,8 @@ applyTheme(editor, OSSIE_THEME);   // bascule à chaud, sans recharger
 Variables disponibles : `--urban-dmn-font-family`,
 `--urban-dmn-font-family-mono`, `--urban-dmn-accent`,
 `--urban-dmn-background`, `--urban-dmn-surface`, `--urban-dmn-text`,
-`--urban-dmn-border`. Sans variable, l'éditeur garde l'apparence KIE
-d'origine.
-
-Si votre hébergement ne sert pas `urban-dmn.css` à côté de
-`urban-dmn.js`, passez le CSS vous-même :
-
-```js
-import { provideEditorCss } from "urban-dmn";
-provideEditorCss(cssText);
-```
+`--urban-dmn-border`. Sans variable, l'éditeur a une apparence neutre
+(`KIE_THEME`, nom gardé des versions 0.x).
 
 ## Points d'extension (références hôte)
 
@@ -243,12 +251,15 @@ python -m build --wheel python/
 python -m pytest python/tests
 ```
 
-## Ce que le dépôt emprunte à Apache KIE
+## Ce que le dépôt emprunte
 
-L'éditeur (`@kie-tools/dmn-editor`), le marshaller
-(`@kie-tools/dmn-marshaller`) et leurs dépendances proviennent
-d'[Apache KIE Tools](https://github.com/apache/incubator-kie-tools),
-publiés sous licence **Apache-2.0**. Ils sont consommés tels quels
-depuis npm et embarqués (bundlés) dans le JS construit.
+- Le marshaller DMN (`@kie-tools/dmn-marshaller`) d'[Apache KIE
+  Tools](https://github.com/apache/incubator-kie-tools), licence
+  **Apache-2.0**, consommé tel quel depuis npm.
+- [React Flow](https://reactflow.dev) 11, licence **MIT**, pour le
+  dessin et les gestes du schéma.
+
+Les formes du schéma reprennent celles de l'éditeur KIE 10.2.0, pour
+que les fichiers dessinés avec les versions 0.x gardent leur aspect.
 
 Ce dépôt est lui aussi sous licence [Apache-2.0](LICENSE).

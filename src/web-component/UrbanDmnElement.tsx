@@ -54,7 +54,7 @@ import {
 import {
   dmndiStyleOf, setDmndiStyleOn, shapeOf
 } from '../node-style.ts';
-import { componentStyleSheet, editorStyleSheet } from './styles.ts';
+import { componentStyleSheet } from './styles.ts';
 import {
   exportCapabilities, produceExport, resolveRequest
 } from '../export/export.ts';
@@ -204,7 +204,6 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   /** Styles de trait (présentation seule, hors fichier). */
   #strokeStyles: ReadonlyMap<string, 'dashed' | 'dotted'> = new Map();
   #selectedIds: string[] = [];
-  #hidePropertiesPanel = false;
   #readOnly = false;
   /** Incrémenté à chaque `setXml` réussi : la vue se cadre sur le dessin. */
   #fitKey = 0;
@@ -217,21 +216,14 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     this.#container.addEventListener('keydown', this.#onKeyDown);
     this.#shadow.appendChild(this.#container);
 
-    // the provided/fetched editor sheet first (kept for
-    // `provideEditorCss`), the component's own last so its :host
-    // declarations (theme mapping) win the cascade
-    this.#shadow.adoptedStyleSheets =
-      [ editorStyleSheet(), componentStyleSheet() ];
+    this.#shadow.adoptedStyleSheets = [ componentStyleSheet() ];
   }
 
   static get observedAttributes(): string[] {
-    return [ 'hide-properties-panel', 'readonly' ];
+    return [ 'readonly' ];
   }
 
   attributeChangedCallback(name: string): void {
-    if (name === 'hide-properties-panel') {
-      this.hidePropertiesPanel = this.hasAttribute('hide-properties-panel');
-    }
     if (name === 'readonly') {
       this.readOnly = this.hasAttribute('readonly');
     }
@@ -339,18 +331,6 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       });
     }
     return out;
-  }
-
-  /** Cache le panneau de propriétés interne de l'éditeur. */
-  get hidePropertiesPanel(): boolean {
-    return this.#hidePropertiesPanel;
-  }
-
-  set hidePropertiesPanel(value: boolean) {
-    // sans objet depuis l'éditeur maison (il n'a pas de panneau de
-    // propriétés interne : la grille est celle de l'hôte) ; accepté
-    // pour ne pas casser un hôte qui le pose encore
-    this.#hidePropertiesPanel = Boolean(value);
   }
 
   #onSelectionChange = (ids: string[]): void => {

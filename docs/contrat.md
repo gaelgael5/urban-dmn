@@ -1,14 +1,16 @@
-# Contrat du composant `<urban-dmn>` — v1
+# Contrat du composant `<urban-dmn>` — v2
 
 Ce document **fige** la surface publique du composant à partir de la
-version **0.2.0**. Il fait foi :
+version **1.0.0** — l'éditeur maison, qui remplace l'éditeur Apache
+KIE des versions 0.x (ruptures listées dans `CHANGELOG.md`). Il fait
+foi :
 
 - **ce qui figure ici est le contrat** : le modifier de façon
   incompatible est une **rupture** ;
 - **ce qui n'y figure pas est interne**, même si c'est techniquement
   accessible (DOM du shadow root, classes CSS, fonctions non
-  exportées par le module, internes d'Apache KIE) : cela peut changer
-  dans n'importe quelle version.
+  exportées par le module, bibliothèques embarquées) : cela peut
+  changer dans n'importe quelle version.
 
 Les types TypeScript livrés (`dist/types/index.d.ts`, servis sous
 `<chemin>/types/` par le paquet Python) sont la forme machine de ce
@@ -18,24 +20,24 @@ document. En cas de doute, la description donnée ici l'emporte.
 
 | Changement | Version |
 |---|---|
-| Correctif sans effet sur la surface | patch (0.2.**x**) |
-| Ajout : méthode, propriété, événement, code d'erreur, champ de `detail`, variable CSS, délégué facultatif | mineure (0.**x**.0) |
+| Correctif sans effet sur la surface | patch (1.0.**x**) |
+| Ajout : méthode, propriété, événement, code d'erreur, champ de `detail`, variable CSS, délégué facultatif | mineure (1.**x**.0) |
 | Suppression ou renommage de l'un d'eux, changement de type, de sens ou de moment d'émission, nouveau délégué obligatoire | **majeure** (**x**.0.0) |
 
 Chaque version est consignée dans `CHANGELOG.md`, et une rupture y
 est annoncée explicitement, avec la marche à suivre pour l'hôte.
 
 Les **libellés des messages** (d'erreur ou affichés dans le
-composant) et la **langue de l'éditeur** (l'anglais, pour cette phase)
-ne font **pas** partie du contrat : un hôte s'appuie sur les codes,
-jamais sur les textes.
+composant) et la **langue de l'éditeur** (le français) ne font **pas**
+partie du contrat : un hôte s'appuie sur les codes, jamais sur les
+textes.
 
 ## Livraison
 
 | Artefact | Contrat |
 |---|---|
 | `urban-dmn.js` | module ES ; son import **définit** l'élément `urban-dmn` (sauf s'il est déjà défini) |
-| `urban-dmn.css` | feuille de l'éditeur, chargée par le composant **à côté** de son module (sinon : `provideEditorCss`) |
+| `urban-dmn.css` | règle de présentation de l'élément hôte (`display: block`, hauteur) ; facultative — le composant porte ses propres styles dans son shadow root |
 | `types/` | déclarations TypeScript |
 | `export-capabilities.json` | capacités d'export (paquet Python, `static/`), identiques à `getExportCapabilities()` |
 | Paquet Python `urban-dmn` | `urban_dmn.mount(app, path="/api/dmn")` sert les trois ci-dessus depuis FastAPI / Starlette ; `urban_dmn.__version__` |
@@ -49,20 +51,18 @@ déclaration préalable (aucun `process` à déclarer) — gardé en CI par
 | Export | Nature |
 |---|---|
 | `UrbanDmnElement` | la classe de l'élément |
-| `provideEditorCss(css)` | fournit le CSS de l'éditeur quand il n'est pas servi à côté du module |
 | `applyTheme(element, theme)`, `KIE_THEME`, `OSSIE_THEME`, type `UrbanDmnTheme` | thèmes (voir « Thème ») |
 | `CHANGE_EVENT`, `SELECTION_EVENT`, `VIEW_EVENT`, `ERROR_EVENT` | noms des événements |
 | `UrbanDmnError`, type `UrbanDmnErrorCode`, type `ErrorDetail` | erreurs typées |
 | `exportDmn(xml, requête)` | export sans élément, depuis un XML DMN (voir « Exports ») |
 | `ExportError`, types `ExportCapabilities`, `ExportFormat`, `ExportOptionSpec`, `ExportRequest`, `ExportResult`, `ExportWarning`, `ExportErrorCode` | exports, formes du standard urban-* |
-| types `UrbanDmnApi`, `UrbanDmnDelegates`, `AttachContext`, `HostObjectRef`, `HostObject`, `ObjectKey`, `AddReferencedNodeOptions`, `SetXmlOptions`, `UrbanDmnNodeStyle`, `UrbanDmnSummary`, `ReferenceEntry`, `SelectedElement`, `ViewDetail` | formes échangées |
+| types `UrbanDmnApi`, `UrbanDmnDelegates`, `AttachContext`, `HostObjectRef`, `HostObject`, `ObjectKey`, `ReferencedKind`, `AddReferencedNodeOptions`, `SetXmlOptions`, `UrbanDmnNodeStyle`, `UrbanDmnSummary`, `ReferenceEntry`, `SelectedElement`, `ViewDetail`, `DecisionEntry`, `ElementProperties`, `ElementPropertiesPatch`, `ElementPropertyName`, `ModelProperties`, `ModelPropertiesPatch`, `PropertyChoices` | formes échangées |
 
 ## Attributs HTML
 
 | Attribut | Effet |
 |---|---|
 | `readonly` | équivaut à `readOnly = true` (présence = vrai) |
-| `hide-properties-panel` | équivaut à `hidePropertiesPanel = true` |
 
 ## Propriétés
 
@@ -70,7 +70,6 @@ déclaration préalable (aucun `process` à déclarer) — gardé en CI par
 |---|---|---|---|
 | `delegates` | `UrbanDmnDelegates` | lecture / écriture | fonctions de rappel vers l'hôte (voir « Délégués ») |
 | `readOnly` | `boolean` | lecture / écriture | le même éditeur, verrouillé : navigation, zoom, sélection et ouverture de table restent possibles ; les méthodes de modification lèvent `lecture_seule` ; aucun `urban-dmn-change`. Bascule immédiate |
-| `hidePropertiesPanel` | `boolean` | lecture / écriture | cache le panneau de propriétés interne (l'hôte a sa propre property grid) |
 | `selection` | `SelectedElement[]` | lecture | éléments du schéma sélectionnés |
 | `openedDecisionId` | `string \| undefined` | lecture | décision dont la table est ouverte |
 | `originalVersion` | `string \| undefined` | lecture | version DMN du fichier passé à `setXml` |
@@ -94,9 +93,9 @@ l'appelant avale l'exception.
 | `refreshReferencedNames(objets)` | `number` — éléments renommés | `lecture_seule`, `aucun_modele` |
 | `setNodeStyle(elementId, style)` | `void` — couleurs écrites dans le DMNDI (elles voyagent dans le fichier) ; `traitStyle` est une présentation locale | `lecture_seule`, `aucun_modele`, `element_inconnu`, `element_sans_forme` |
 | `getNodeStyle(elementId)` | `UrbanDmnNodeStyle` | `aucun_modele`, `element_inconnu`, `element_sans_forme` |
-| `getDiagramSvg()` | `Promise<string>` — le schéma en SVG (vignette de galerie) | `aucun_modele`, `editeur_indisponible` |
+| `getDiagramSvg()` | `Promise<string>` — le schéma en SVG (vignette de galerie), dessiné depuis le modèle comme l'export SVG : marche sur un élément caché ou jamais attaché | `aucun_modele` |
 | `getSummary()` | `UrbanDmnSummary` — compteurs + références, pour les cartes de galerie | `aucun_modele` |
-| `openDecisionTable(nodeId?)` | `Promise<string>` — id de la décision ouverte (par défaut : la première, de préférence à table de décision) | `aucun_modele`, `aucune_decision`, `editeur_indisponible` |
+| `openDecisionTable(nodeId?)` | `Promise<string>` — id de la décision ouverte (par défaut : la première, de préférence à table de décision) ; se résout table affichée | `aucun_modele`, `aucune_decision`, `element_inconnu` |
 | `closeDecisionTable()` | `void` — retour au schéma ; sans effet si le schéma est affiché | — |
 | `decisions()` | `DecisionEntry[]` — `{ elementId, nom, aTable }` de chaque décision du modèle courant, dans l'ordre du modèle, dessinée ou non ; `elementId` va tel quel à `openDecisionTable` | `aucun_modele` |
 | `getElementProperties(elementId)` | `ElementProperties` — voir « Propriétés des éléments et du modèle » | `aucun_modele`, `element_inconnu` |
@@ -137,14 +136,14 @@ stable ; le message est indicatif.
 | `valeur_invalide` | valeur refusée : nom vide, type de donnée inconnu, langage d'expression qui n'est pas une URI, valeur non textuelle |
 | `element_sans_forme` | l'élément existe mais n'est pas dessiné dans le schéma |
 | `aucune_decision` | le modèle n'a aucune décision à ouvrir |
-| `editeur_indisponible` | l'éditeur embarqué n'est pas prêt à temps |
+| `editeur_indisponible` | réservé (plus émis depuis 1.0.0 ; gardé pour ne pas casser un hôte qui le teste) |
 | `erreur_interne` | un invariant interne est rompu : défaut du composant, à signaler |
 | `export_impossible` | `exportDiagram` a rejeté ; le code du standard (`EXPORT_FORMAT_UNKNOWN`…) est dans `exportCode` |
 
 ## Propriétés des éléments et du modèle
 
-Pour que l'hôte remplace le panneau de propriétés de l'éditeur
-(`hide-properties-panel`) par sa propre grille : il lit la sélection
+L'éditeur n'a **pas de panneau de propriétés interne** : la grille de
+propriétés est celle de l'hôte. Il lit la sélection
 (`urban-dmn-selection`), puis les propriétés de l'élément, et les
 écrit.
 
@@ -179,10 +178,36 @@ si l'élément est rattaché. La référence se pose par
   « B-FEEL », sinon l'URI), `espaceDeNoms`. On écrit
   `langageExpression` avec une URI de
   `getPropertyChoices().langagesExpression` (libellé lisible + URI).
-- L'éditeur embarqué n'offre **pas d'annulation** (Ctrl+Z), ni pour
-  un geste à la main ni pour une écriture par l'API : l'historique,
-  s'il en faut un, est à l'hôte (`getXml()` après chaque
-  `urban-dmn-change`).
+- Une écriture par l'API **s'annule comme un geste** (voir « Édition
+  dans le composant »).
+
+## Édition dans le composant
+
+Ce que l'utilisateur fait dans le composant (hors lecture seule). Ce
+n'est pas une API, mais l'hôte peut s'appuyer sur ses effets :
+
+- **Schéma** : poser un élément depuis la palette (sous le pointeur,
+  ou au centre de la vue d'un clic), relier deux éléments (le type de
+  lien suit les règles de la norme DMN ; un lien interdit n'est pas
+  créé), déplacer, redimensionner, renommer (double-clic), supprimer
+  (touche Suppr ou commande). Une décision sélectionnée offre
+  « Ouvrir la table ».
+- **Table de décision** : cellules, en-têtes et valeurs admises en
+  **texte libre** (rien n'est validé ni exécuté), règles et colonnes
+  ajoutées, déplacées, supprimées (au moins une entrée et une sortie),
+  politique de résultat et agrégation ; une décision sans expression
+  reçoit une table d'un clic, une autre expression est conservée
+  telle quelle.
+- **Annuler / rétablir** : Ctrl+Z (⌘Z), Ctrl+Y (Ctrl+Maj+Z, ⌘Maj+Z)
+  et deux boutons. Chaque modification du modèle — geste ou méthode
+  de l'hôte — est une étape ; `setXml` vide l'historique ; 100 étapes
+  au plus.
+- **Chaque modification émet un seul `urban-dmn-change`** ; une
+  annulation ou un rétablissement aussi.
+- **À l'ouverture** (`setXml`), la vue est cadrée sur tout le dessin
+  (zoom ≤ 100 %) ; un fichier sans schéma (DMNDI) reçoit une
+  disposition proposée, écrite dans le fichier à sa première
+  modification seulement.
 
 ## Exports
 
@@ -216,8 +241,9 @@ Portée `document`. Engagements :
   `urban-dmn-change`) ; deux appels identiques rendent le même
   contenu.
 
-`getDiagramSvg()` reste la vignette produite par l'éditeur embarqué,
-distincte de l'export `svg`.
+`getDiagramSvg()` est la vignette de galerie : même dessin que
+l'export `svg` (marge 20, fond blanc), sans passer par le standard
+d'export.
 
 ## Délégués (`delegates`)
 
@@ -242,9 +268,9 @@ au plus par élément.
 ## Thème
 
 Le thème se règle par **variables CSS** posées sur l'élément
-(`applyTheme` les pose aussi sur `document.documentElement`, pour les
-panneaux flottants portés dans `document.body` — un thème par
-document). Sans variable, l'éditeur garde l'apparence KIE d'origine.
+(`applyTheme`) ; chaque élément peut avoir le sien. Sans variable,
+l'éditeur a une apparence neutre (`KIE_THEME`, nom gardé des versions
+0.x).
 
 | Variable | Sens |
 |---|---|
@@ -259,12 +285,14 @@ document). Sans variable, l'éditeur garde l'apparence KIE d'origine.
 ## Ce qui est explicitement interne
 
 - tout le contenu du shadow root (DOM, classes, structure) ;
-- les fonctions de `styles.ts`, `references.ts`, `node-style.ts` non
-  réexportées par le module ;
+- les fonctions de `styles.ts`, `references.ts`, `node-style.ts`,
+  `properties.ts`, `src/drd/`, `src/table/` non réexportées par le
+  module ;
 - `urban_dmn.STATIC_DIR` côté Python ;
-- tout ce qui vient d'Apache KIE : les points où le composant dépend
-  de ses **internes** sont regroupés dans
-  `src/web-component/kie-coupling.ts` et gardés par les sentinelles
+- les bibliothèques embarquées : React Flow (dessin du schéma) et le
+  marshaller DMN d'Apache KIE (`@kie-tools/dmn-marshaller`, lecture et
+  écriture du XML). Le seul interne du marshaller dont dépend le
+  composant (un import profond) est déclaré dans
+  `src/web-component/kie-coupling.ts` et gardé par les sentinelles
   (`test/browser/kie-sentinels.spec.js`,
-  `scripts/check-kie-deep-imports.mjs`), qui disent quoi réparer à une
-  montée de version de KIE.
+  `scripts/check-kie-deep-imports.mjs`).

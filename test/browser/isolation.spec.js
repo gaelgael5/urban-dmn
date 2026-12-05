@@ -2,21 +2,15 @@
  * Style isolation and theming, against the BUILT artifact
  * (`npm run build` must have run): a hostile framework-free page
  * displays the editor without altering it, and without being
- * altered by it; themes switch live; floating panels portaled to
- * document.body stay styled.
+ * altered by it; themes switch live. Its styles live in its shadow
+ * root only: nothing is fetched, nothing is added to the document.
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  applyTheme, KIE_THEME, OSSIE_THEME, provideEditorCss
+  applyTheme, KIE_THEME, OSSIE_THEME
 } from '../../dist/urban-dmn.js';
-import builtCss from '../../dist/urban-dmn.css?raw';
 import loanApproval from '../fixtures/loan-approval.dmn?raw';
-
-// the Vite dev server serves the built CSS as a JS module, so the
-// component cannot fetch it next to its own module as it does in
-// production: hand it over explicitly (public API)
-provideEditorCss(builtCss);
 
 async function until(condition, { timeout = 15000, step = 100 } = {}) {
   const start = Date.now();
@@ -68,7 +62,7 @@ async function openEditor() {
     element.shadowRoot.textContent.includes('Loan approval'));
   await until(() =>
     element.shadowRoot.adoptedStyleSheets.some(
-      (s) => s.cssRules.length > 100));
+      (s) => s.cssRules.length > 20));
 }
 
 describe('style isolation', () => {

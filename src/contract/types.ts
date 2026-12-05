@@ -264,12 +264,6 @@ export interface UrbanDmnApi {
   /** The diagram elements currently selected. */
   readonly selection: SelectedElement[];
 
-  /**
-   * Hides the editor's own properties panel (button and drawer):
-   * the host's property grid is then the only one. Also settable
-   * with the `hide-properties-panel` attribute.
-   */
-  hidePropertiesPanel: boolean;
 
   /**
    * Read-only mode: the same editor, locked. Navigation, zoom,
