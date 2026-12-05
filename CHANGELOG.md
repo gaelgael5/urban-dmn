@@ -4,7 +4,26 @@ Politique de version : semver, sur la surface décrite par
 [`docs/contrat.md`](docs/contrat.md) — une rupture de ce contrat
 impose une version majeure et est annoncée ici.
 
-## 0.3.0 — non publiée
+## 0.4.0 — non publiée
+
+Corrections :
+
+- **Un geste sur deux était perdu** dans l'éditeur (« ça ne fait
+  rien, je dois le refaire ») : après une modification, le composant
+  repassait à l'éditeur KIE un modèle périmé au rendu suivant (par
+  exemple à la sélection du nouvel élément), et KIE effaçait le
+  geste en cours. Visible surtout en posant des éléments depuis la
+  palette, un dépôt sur deux.
+
+Changement de comportement :
+
+- `addReferencedNode` **sans `position`** pose désormais le nœud au
+  centre de la partie visible du schéma, et non plus en (80, 80)
+  fixe. Repli sur (80, 80) quand le schéma n'est pas affiché
+  (élément caché, de taille nulle, table de décision ouverte). Avec
+  `position`, rien ne change.
+
+## 0.3.0 — 5 décembre 2026
 
 Ajouts (aucune rupture du contrat v1) :
 

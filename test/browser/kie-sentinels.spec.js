@@ -26,9 +26,12 @@ import { UrbanDmnElement } from '../../src/index.ts';
 import {
   BACK_TO_DIAGRAM_SELECTOR,
   KIE_DEEP_IMPORTS,
+  PANE_SELECTOR,
   PORTAL_ROOT_CLASSES,
   PROPERTIES_PANEL_SELECTORS,
-  SELECTED_NODE_SELECTOR
+  SELECTED_NODE_SELECTOR,
+  VIEWPORT_SELECTOR,
+  VIEWPORT_TRANSFORM
 } from '../../src/web-component/kie-coupling.ts';
 import { componentStyleSheet } from '../../src/web-component/styles.ts';
 import componentSource
@@ -187,6 +190,21 @@ describe('sentinelles KIE', () => {
     `un nœud cliqué ne porte plus \`${ SELECTED_NODE_SELECTOR }\`.`,
     'SELECTED_NODE_SELECTOR (kie-coupling.ts) — sans lui, '
     + 'urban-dmn-selection n\'est plus émis.');
+  });
+
+  it('vue du schéma : pane et viewport reactflow, transform lisible', async () => {
+    await mountRemise();
+    const pane = element.shadowRoot.querySelector(PANE_SELECTOR);
+    const viewport = element.shadowRoot.querySelector(VIEWPORT_SELECTOR);
+    const reparer = 'PANE_SELECTOR / VIEWPORT_SELECTOR / VIEWPORT_TRANSFORM '
+      + '(kie-coupling.ts) — sans eux, addReferencedNode sans position '
+      + 'retombe en (80, 80), hors de la vue de l\'utilisateur.';
+    sentinel(pane && pane.getBoundingClientRect().width > 0,
+      `la surface du schéma (\`${ PANE_SELECTOR }\`) a disparu.`, reparer);
+    sentinel(viewport && VIEWPORT_TRANSFORM.test(viewport.style.transform),
+      `le viewport (\`${ VIEWPORT_SELECTOR }\`) ne porte plus de `
+      + `transform translate()/scale() lisible : « ${ viewport?.style.transform } ».`,
+      reparer);
   });
 
   it('panneau de propriétés : les pièces masquées existent', async () => {

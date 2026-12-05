@@ -38,7 +38,8 @@ import {
   type UrbanDmnErrorCode
 } from '../errors.ts';
 import {
-  BACK_TO_DIAGRAM_SELECTOR, SELECTED_NODE_SELECTOR
+  BACK_TO_DIAGRAM_SELECTOR, PANE_SELECTOR, SELECTED_NODE_SELECTOR,
+  VIEWPORT_SELECTOR, VIEWPORT_TRANSFORM
 } from './kie-coupling.ts';
 import {
   listReferences, referenceOf, refreshNames, setReferenceOn
@@ -380,6 +381,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       })
       ?? options.cle;
     const kind = options.kind ?? 'inputData';
+    const position = options.position ?? this.#viewCenterFor(160, 80);
 
     return this.#mutateModel((model) => {
       const { href } = addStandaloneNode({
@@ -388,8 +390,8 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
         newNode: {
           type: NODE_TYPES[kind],
           bounds: {
-            '@_x': options.position?.x ?? 80,
-            '@_y': options.position?.y ?? 80,
+            '@_x': position.x,
+            '@_y': position.y,
             '@_width': 160,
             '@_height': 80
           }
@@ -422,6 +424,35 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       }
       return id;
     });
+  }
+
+  /**
+   * Coin haut-gauche d'une forme `width × height` centrée dans la
+   * partie VISIBLE du schéma, en coordonnées du DRD. Sans position,
+   * un nœud créé par l'hôte arrivait en (80, 80) fixe : invisible dès
+   * que l'utilisateur avait déplacé la vue (epic Retours
+   * d'intégration Ossie). Repli VOLONTAIRE sur (80, 80) quand la vue
+   * n'est pas mesurable (éditeur pas encore rendu, caché, de taille
+   * nulle, ou table de décision ouverte) : c'était le comportement
+   * documenté, et il n'y a alors pas de « partie visible » à viser.
+   */
+  #viewCenterFor(width: number, height: number): { x: number; y: number } {
+    const fallback = { x: 80, y: 80 };
+    const pane = this.#shadow.querySelector(PANE_SELECTOR);
+    const viewport = this.#shadow.querySelector<HTMLElement>(VIEWPORT_SELECTOR);
+    const match = viewport?.style.transform.match(VIEWPORT_TRANSFORM);
+    if (!pane || !match) {
+      return fallback;
+    }
+    const box = pane.getBoundingClientRect();
+    const [ tx, ty, zoom ] = match.slice(1).map(Number);
+    if (box.width === 0 || box.height === 0 || !(zoom > 0)) {
+      return fallback;
+    }
+    return {
+      x: Math.round((box.width / 2 - tx) / zoom - width / 2),
+      y: Math.round((box.height / 2 - ty) / zoom - height / 2)
+    };
   }
 
   /**
@@ -791,6 +822,16 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       return;
     }
     this.#state = { ...this.#state, model };
+    // Rendre AUSSITÔT à KIE le modèle qu'il vient d'émettre. KIE
+    // réinitialise son état sur toute prop `model` d'identité
+    // nouvelle, et n'émet qu'après un délai (debounce) : sans ce
+    // rendu, le rendu suivant — déclenché par la sélection du nouvel
+    // élément, par exemple — lui repassait CE modèle alors qu'il
+    // avait déjà avancé, et effaçait le geste en cours. C'était le
+    // bug « un dépôt sur deux perdu » (epic Retours d'intégration
+    // Ossie) : l'utilisateur devait refaire chaque geste une fois
+    // sur deux.
+    this.#render();
     if (!this.#readOnly) {
       this.dispatchEvent(new CustomEvent(CHANGE_EVENT));
     }

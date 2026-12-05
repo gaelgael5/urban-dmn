@@ -89,7 +89,11 @@ export interface AddReferencedNodeOptions extends HostObjectRef {
   kind?: 'inputData' | 'knowledgeSource';
   /** Display name; defaults to the delegate, then to the key. */
   nom?: string;
-  /** Position of the node on the diagram, in DRD coordinates. */
+  /**
+   * Position of the node (top-left corner) on the diagram, in DRD
+   * coordinates. Default: centred in the visible part of the
+   * diagram — (80, 80) when the diagram is not displayed.
+   */
   position?: { x: number; y: number };
   /**
    * Style the node is born with; defaults to the

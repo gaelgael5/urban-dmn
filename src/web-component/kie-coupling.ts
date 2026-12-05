@@ -26,6 +26,18 @@ export const BACK_TO_DIAGRAM_SELECTOR =
 export const SELECTED_NODE_SELECTOR = '.react-flow__node.selected';
 
 /**
+ * The visible area of the DRD, read on reactflow's DOM: the pane
+ * (its size is the visible area) and the viewport, whose inline
+ * `transform: translate(Xpx, Ypx) scale(Z)` maps DRD coordinates to
+ * the pane. Used to place a node created without a position in the
+ * view (`addReferencedNode`): KIE exposes no viewport API.
+ */
+export const PANE_SELECTOR = '.react-flow__pane';
+export const VIEWPORT_SELECTOR = '.react-flow__viewport';
+export const VIEWPORT_TRANSFORM =
+  /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)\s*scale\((-?[\d.]+)\)/;
+
+/**
  * `hide-properties-panel` hides these two pieces of the editor (the
  * toggle button and the drawer panel).
  */
