@@ -67,6 +67,13 @@ bkm, references }`. Pour créer un fichier neuf avant d'ouvrir
 l'éditeur : `UrbanDmnElement.emptyXml({ name, namespace })` rend un
 DMN minimal valide.
 
+## Choisir la table à ouvrir
+
+```js
+editor.decisions();  // [{ elementId, nom, aTable }] — modèle courant, dessinées ou non
+editor.openDecisionTable(choix.elementId);
+```
+
 ## Propriétés (la grille de propriétés de l'hôte)
 
 L'hôte masque le panneau de l'éditeur (`hide-properties-panel`) et

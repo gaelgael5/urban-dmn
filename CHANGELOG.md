@@ -40,6 +40,9 @@ Ajouts :
   dans `addReferencedNode`, le délégué `attach` (commande
   « Rattacher »), `resolveNodeStyle` et `setElementReference`. Valeur
   par défaut inchangée (`inputData`).
+- **`decisions()`** : les décisions du modèle courant
+  (`{ elementId, nom, aTable }`), pour que l'hôte demande quelle
+  table ouvrir.
 - **Option `hideDataTypes`** (attribut `hide-data-types`) : cache
   l'onglet « Data types » quand l'hôte porte la modélisation des
   données. Modèle intact ; par défaut, rien ne change.

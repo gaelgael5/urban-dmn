@@ -227,6 +227,16 @@ export interface PropertyChoices {
   langagesExpression: Array<{ libelle: string; uri: string }>;
 }
 
+/** A decision of the model (`UrbanDmnApi.decisions`). */
+export interface DecisionEntry {
+  /** Id of the decision — accepted as is by `openDecisionTable`. */
+  elementId: string;
+  /** Current display name. */
+  nom: string;
+  /** True when its expression is a decision table. */
+  aTable: boolean;
+}
+
 /** Options of `UrbanDmnApi.setXml`. */
 export interface SetXmlOptions {
   /**
@@ -323,6 +333,13 @@ export interface UrbanDmnApi {
    * fires `urban-dmn-error` with code `export_impossible`.
    */
   exportDiagram(request: ExportRequest): Promise<ExportResult>;
+
+  /**
+   * The decisions of the open model, in model order — drawn or not
+   * (a decision without a shape is listed too). Reflects the current
+   * model, saved or not. Lets the host ask which table to open.
+   */
+  decisions(): DecisionEntry[];
 
   /**
    * Reads the properties of a diagram element (by id): which

@@ -23,6 +23,7 @@ import {
   VIEW_EVENT,
   type SelectedElement,
   type AddReferencedNodeOptions,
+  type DecisionEntry,
   type ElementProperties,
   type ElementPropertiesPatch,
   type ModelProperties,
@@ -677,6 +678,19 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       x: Math.round((box.width / 2 - tx) / zoom - width / 2),
       y: Math.round((box.height / 2 - ty) / zoom - height / 2)
     };
+  }
+
+  decisions(): DecisionEntry[] {
+    // depuis le modèle, pas depuis le dessin : une décision sans
+    // forme (posée hors de la vue, fichier d'un autre outil) doit
+    // pouvoir s'ouvrir aussi
+    return (this.#openState('decisions').model.definitions.drgElement ?? [])
+      .filter((e) => e.__$$element === 'decision')
+      .map((d) => ({
+        elementId: String(d['@_id']),
+        nom: String(d['@_name'] ?? ''),
+        aTable: d.expression?.__$$element === 'decisionTable'
+      }));
   }
 
   // ── API de propriétés (la grille de propriétés est celle de l'hôte)
