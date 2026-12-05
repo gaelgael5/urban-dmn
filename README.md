@@ -67,6 +67,31 @@ bkm, references }`. Pour créer un fichier neuf avant d'ouvrir
 l'éditeur : `UrbanDmnElement.emptyXml({ name, namespace })` rend un
 DMN minimal valide.
 
+## Propriétés (la grille de propriétés de l'hôte)
+
+L'hôte masque le panneau de l'éditeur (`hide-properties-panel`) et
+affiche le sien, par l'API de propriétés :
+
+```js
+editor.addEventListener("urban-dmn-selection", (e) => {
+  const [sel] = e.detail.selection;
+  if (!sel) return;
+  const props = editor.getElementProperties(sel.elementId);
+  // props.champs : les champs de cette nature, dans l'ordre d'affichage
+});
+editor.getPropertyChoices();   // types de donnée, langages (libellé + URI)
+editor.setElementProperties(id, { nom: "Éligibilité" });   // écriture partielle
+editor.setModelProperties({ langageExpression: "https://www.omg.org/spec/DMN/20240513/B-FEEL/" });
+```
+
+Une écriture qui change le modèle émet un `urban-dmn-change` et rend
+`true` ; sans changement, `false` et aucun événement. Un renommage
+met à jour les expressions FEEL qui citent l'élément. Valeur refusée :
+`UrbanDmnError` (`propriete_inconnue`, `valeur_invalide`…), rien
+n'est écrit. L'éditeur embarqué n'a pas d'annulation (Ctrl+Z) :
+l'historique, s'il en faut un, est à l'hôte. Détail :
+[`docs/contrat.md`](docs/contrat.md).
+
 ## Exports (standard urban-*)
 
 Le composant produit lui-même ses exports, selon le standard commun

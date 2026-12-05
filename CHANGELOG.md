@@ -21,8 +21,15 @@ Corrections :
   d'expression choisi est maintenant écrit dans le fichier et émet
   `urban-dmn-change`.
 
-Ajout :
+Ajouts :
 
+- **API de propriétés pour l'hôte** — pour remplacer le panneau de
+  l'éditeur par la grille de propriétés de l'hôte :
+  `getElementProperties`, `setElementProperties` (écriture
+  partielle), `getModelProperties`, `setModelProperties`,
+  `getPropertyChoices` (types de donnée et langages d'expression,
+  libellé lisible + URI). Nouveaux codes d'erreur
+  `propriete_inconnue`, `valeur_invalide`.
 - **`setXml` cadre la vue sur tout le dessin** (zoom ≤ 100 %), au
   lieu de l'ouvrir sur l'origine : un dessin loin de l'origine ne
   donne plus un écran vide. Sans `urban-dmn-change`, sans toucher

@@ -98,6 +98,11 @@ l'appelant avale l'exception.
 | `getSummary()` | `UrbanDmnSummary` — compteurs + références, pour les cartes de galerie | `aucun_modele` |
 | `openDecisionTable(nodeId?)` | `Promise<string>` — id de la décision ouverte (par défaut : la première, de préférence à table de décision) | `aucun_modele`, `aucune_decision`, `editeur_indisponible` |
 | `closeDecisionTable()` | `void` — retour au schéma ; sans effet si le schéma est affiché | — |
+| `getElementProperties(elementId)` | `ElementProperties` — voir « Propriétés des éléments et du modèle » | `aucun_modele`, `element_inconnu` |
+| `setElementProperties(elementId, patch)` | `boolean` — écriture partielle (`ElementPropertiesPatch`) ; `true` si le modèle a changé (un `urban-dmn-change`), `false` sinon (aucun événement) | `lecture_seule`, `aucun_modele`, `element_inconnu`, `propriete_inconnue`, `valeur_invalide` |
+| `getModelProperties()` | `ModelProperties` | `aucun_modele` |
+| `setModelProperties(patch)` | `boolean` — même règle (`ModelPropertiesPatch`) | `lecture_seule`, `aucun_modele`, `propriete_inconnue`, `valeur_invalide` |
+| `getPropertyChoices()` | `PropertyChoices` — types de donnée et langages d'expression proposables | `aucun_modele` |
 | `getExportCapabilities()` | `Promise<ExportCapabilities>` — voir « Exports » | — |
 | `exportDiagram(requête)` | `Promise<ExportResult>` — voir « Exports » ; **rejette une `ExportError`** (codes du standard), et non une `UrbanDmnError` | `export_impossible` (par événement) |
 | `UrbanDmnElement.emptyXml({ name?, namespace? })` *(statique)* | `string` — un DMN minimal valide, prêt pour `setXml` | — |
@@ -127,11 +132,56 @@ stable ; le message est indicatif.
 | `lecture_seule` | l'opération modifierait le modèle, en lecture seule |
 | `element_inconnu` | aucun élément DMN ne porte cet id |
 | `element_non_rattachable` | seules les Input Data et Knowledge Sources portent une référence hôte |
+| `propriete_inconnue` | la propriété n'existe pas pour cette nature d'élément (ou pour le modèle) |
+| `valeur_invalide` | valeur refusée : nom vide, type de donnée inconnu, langage d'expression qui n'est pas une URI, valeur non textuelle |
 | `element_sans_forme` | l'élément existe mais n'est pas dessiné dans le schéma |
 | `aucune_decision` | le modèle n'a aucune décision à ouvrir |
 | `editeur_indisponible` | l'éditeur embarqué n'est pas prêt à temps |
 | `erreur_interne` | un invariant interne est rompu : défaut du composant, à signaler |
 | `export_impossible` | `exportDiagram` a rejeté ; le code du standard (`EXPORT_FORMAT_UNKNOWN`…) est dans `exportCode` |
+
+## Propriétés des éléments et du modèle
+
+Pour que l'hôte remplace le panneau de propriétés de l'éditeur
+(`hide-properties-panel`) par sa propre grille : il lit la sélection
+(`urban-dmn-selection`), puis les propriétés de l'élément, et les
+écrit.
+
+| Nature (`nature`) | `champs` |
+|---|---|
+| `inputData` | `nom`, `description`, `typeDonnee` |
+| `decision` | `nom`, `description`, `typeDonnee`, `question`, `reponsesAdmises` |
+| `businessKnowledgeModel` | `nom`, `description`, `typeDonnee` |
+| `knowledgeSource` | `nom`, `description`, `typeSource`, `emplacement` |
+| `decisionService` | `nom`, `description`, `typeDonnee` |
+| `textAnnotation` | `description`, `texte` |
+| `group` | `nom`, `description` |
+
+`ElementProperties` porte `elementId`, `nature`, `champs`, la valeur
+de chaque champ (chaîne, vide si absente du fichier) et `reference`
+si l'élément est rattaché. La référence se pose par
+`setElementReference`, pas par cette API.
+
+- **Écriture partielle** (`ElementPropertyName` → chaîne) : seules
+  les propriétés nommées changent. Une propriété refusée fait
+  échouer l'appel **sans rien écrire**.
+- Une chaîne vide efface la propriété (aucun élément vide dans le
+  fichier) ; le nom ne peut pas être vide.
+- `typeDonnee` doit être l'un des `getPropertyChoices().typesDeDonnee`
+  (types FEEL de base, puis types du modèle) ou vide.
+- **Renommer** fait comme un renommage dans l'éditeur : variable,
+  libellé de l'expression, et **expressions FEEL qui citent
+  l'élément** mises à jour.
+- `ModelProperties` : `nom`, `description`, `langageExpression`
+  (l'URI écrite dans le fichier, absente si le fichier ne dit rien —
+  la norme vaut alors FEEL), `langageExpressionLibelle` (« FEEL »,
+  « B-FEEL », sinon l'URI), `espaceDeNoms`. On écrit
+  `langageExpression` avec une URI de
+  `getPropertyChoices().langagesExpression` (libellé lisible + URI).
+- L'éditeur embarqué n'offre **pas d'annulation** (Ctrl+Z), ni pour
+  un geste à la main ni pour une écriture par l'API : l'historique,
+  s'il en faut un, est à l'hôte (`getXml()` après chaque
+  `urban-dmn-change`).
 
 ## Exports
 

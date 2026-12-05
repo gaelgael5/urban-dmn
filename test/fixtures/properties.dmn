@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Modèle de l'API de propriétés : une chose de chaque nature, une
+     expression qui cite une Input Data (renommage), un type propre. -->
+<definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/"
+             xmlns:dmndi="https://www.omg.org/spec/DMN/20230324/DMNDI/"
+             xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/"
+             id="_proprietes" name="Remises"
+             namespace="https://urban-dmn.example/remises">
+  <description>Calcul des remises</description>
+  <itemDefinition id="_t-montant" name="tMontant">
+    <typeRef>number</typeRef>
+  </itemDefinition>
+  <inputData id="_montant" name="Montant">
+    <variable id="_montant-var" name="Montant" typeRef="number" />
+  </inputData>
+  <decision id="_remise" name="Remise">
+    <description>La remise accordée</description>
+    <question>Quelle remise ?</question>
+    <allowedAnswers>0 à 20 %</allowedAnswers>
+    <variable id="_remise-var" name="Remise" typeRef="number" />
+    <informationRequirement id="_ir-montant">
+      <requiredInput href="#_montant" />
+    </informationRequirement>
+    <literalExpression id="_remise-expr"><text>Montant * 0.1</text></literalExpression>
+  </decision>
+  <businessKnowledgeModel id="_bareme" name="Barème">
+    <variable id="_bareme-var" name="Barème" />
+  </businessKnowledgeModel>
+  <knowledgeSource id="_politique" name="Politique" locationURI="https://intranet.example/politique">
+    <type>Note de service</type>
+  </knowledgeSource>
+  <textAnnotation id="_note">
+    <text>À revoir</text>
+  </textAnnotation>
+  <dmndi:DMNDI>
+    <dmndi:DMNDiagram id="_drd" name="DRD">
+      <dmndi:DMNShape id="_s1" dmnElementRef="_montant"><dc:Bounds x="40" y="240" width="160" height="80" /></dmndi:DMNShape>
+      <dmndi:DMNShape id="_s2" dmnElementRef="_remise"><dc:Bounds x="40" y="40" width="160" height="80" /></dmndi:DMNShape>
+      <dmndi:DMNShape id="_s3" dmnElementRef="_bareme"><dc:Bounds x="300" y="40" width="160" height="80" /></dmndi:DMNShape>
+      <dmndi:DMNShape id="_s4" dmnElementRef="_politique"><dc:Bounds x="300" y="240" width="160" height="80" /></dmndi:DMNShape>
+      <dmndi:DMNShape id="_s5" dmnElementRef="_note"><dc:Bounds x="540" y="40" width="200" height="60" /></dmndi:DMNShape>
+    </dmndi:DMNDiagram>
+  </dmndi:DMNDI>
+</definitions>

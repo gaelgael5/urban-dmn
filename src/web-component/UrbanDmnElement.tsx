@@ -23,6 +23,11 @@ import {
   VIEW_EVENT,
   type SelectedElement,
   type AddReferencedNodeOptions,
+  type ElementProperties,
+  type ElementPropertiesPatch,
+  type ModelProperties,
+  type ModelPropertiesPatch,
+  type PropertyChoices,
   type HostObject,
   type ReferenceEntry,
   type SetXmlOptions,
@@ -45,6 +50,10 @@ import {
 import {
   listReferences, referenceOf, refreshNames, setReferenceOn
 } from '../references.ts';
+import {
+  applyElement, applyModel, choices, diffElement, diffModel,
+  PropertyError, readElement, readModel
+} from '../properties.ts';
 import {
   dmndiStyleOf, setDmndiStyleOn, shapeOf, strokeStylesCss
 } from '../node-style.ts';
@@ -608,6 +617,64 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       x: Math.round((box.width / 2 - tx) / zoom - width / 2),
       y: Math.round((box.height / 2 - ty) / zoom - height / 2)
     };
+  }
+
+  // ── API de propriétés (la grille de propriétés est celle de l'hôte)
+
+  getElementProperties(elementId: string): ElementProperties {
+    const operation = 'getElementProperties';
+    const state = this.#openState(operation);
+    return this.#properties(operation,
+      () => readElement(state.model.definitions, elementId));
+  }
+
+  setElementProperties(elementId: string, patch: ElementPropertiesPatch): boolean {
+    const operation = 'setElementProperties';
+    this.#assertWritable(operation);
+    const state = this.#openState(operation);
+    // valider et comparer sur le modèle courant AVANT toute écriture :
+    // une propriété refusée ne laisse rien d'écrit, et une écriture
+    // sans changement n'émet pas urban-dmn-change
+    const changes = this.#properties(operation,
+      () => diffElement(state.model.definitions, elementId, patch));
+    if (changes.length === 0) {
+      return false;
+    }
+    this.#mutateModel((model) => applyElement(model.definitions, elementId, changes));
+    return true;
+  }
+
+  getModelProperties(): ModelProperties {
+    return readModel(this.#openState('getModelProperties').model.definitions);
+  }
+
+  setModelProperties(patch: ModelPropertiesPatch): boolean {
+    const operation = 'setModelProperties';
+    this.#assertWritable(operation);
+    const state = this.#openState(operation);
+    const changes = this.#properties(operation,
+      () => diffModel(state.model.definitions, patch));
+    if (changes.length === 0) {
+      return false;
+    }
+    this.#mutateModel((model) => applyModel(model.definitions, changes));
+    return true;
+  }
+
+  getPropertyChoices(): PropertyChoices {
+    return choices(this.#openState('getPropertyChoices').model.definitions);
+  }
+
+  /** Traduit un refus du module de propriétés en erreur typée. */
+  #properties<T>(operation: string, run: () => T): T {
+    try {
+      return run();
+    } catch (error) {
+      if (error instanceof PropertyError) {
+        throw this.#fail(error.code, error.message, operation);
+      }
+      throw error;
+    }
   }
 
   /**

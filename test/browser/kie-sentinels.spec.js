@@ -13,6 +13,7 @@
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
 import { getMarshaller } from '@kie-tools/dmn-marshaller';
 import * as dmnEditorModule from '@kie-tools/dmn-editor/dist/DmnEditor';
 import * as addStandaloneNodeModule
@@ -21,6 +22,8 @@ import * as nodeTypesModule
   from '@kie-tools/dmn-editor/dist/diagram/nodes/NodeTypes';
 import * as normalizeModule
   from '@kie-tools/dmn-marshaller/dist/normalization/normalize';
+import * as renameNodeModule
+  from '@kie-tools/dmn-editor/dist/mutations/renameNode';
 
 import { UrbanDmnElement } from '../../src/index.ts';
 import {
@@ -39,6 +42,7 @@ import {
 import { componentStyleSheet } from '../../src/web-component/styles.ts';
 import componentSource
   from '../../src/web-component/UrbanDmnElement.tsx?raw';
+import propertiesSource from '../../src/properties.ts?raw';
 import builtCss from '../../dist/urban-dmn.css?raw';
 import remise from '../../site/public/remise-accordee.dmn?raw';
 
@@ -67,6 +71,7 @@ const IMPORTED = {
   '@kie-tools/dmn-editor/dist/mutations/addStandaloneNode':
     addStandaloneNodeModule,
   '@kie-tools/dmn-editor/dist/diagram/nodes/NodeTypes': nodeTypesModule,
+  '@kie-tools/dmn-editor/dist/mutations/renameNode': renameNodeModule,
   '@kie-tools/dmn-marshaller/dist/normalization/normalize': normalizeModule
 };
 
@@ -74,6 +79,9 @@ let element;
 
 async function mountRemise() {
   element = document.createElement('urban-dmn');
+  // un élément personnalisé est inline par défaut : sans display,
+  // largeur et hauteur seraient ignorées
+  element.style.display = 'block';
   element.style.width = '1100px';
   element.style.height = '650px';
   document.body.appendChild(element);
@@ -105,7 +113,7 @@ describe('sentinelles KIE', () => {
   });
 
   it('imports profonds : la liste gardée couvre tout le composant', () => {
-    const used = [ ...componentSource.matchAll(
+    const used = [ ...(componentSource + propertiesSource).matchAll(
       /from '(@kie-tools\/[^']+\/dist\/[^']+)'/g) ].map((m) => m[1]);
     expect(used.length).toBeGreaterThan(0);
     for (const path of used) {
@@ -114,6 +122,35 @@ describe('sentinelles KIE', () => {
         'l\'ajouter à KIE_DEEP_IMPORTS (kie-coupling.ts) et à IMPORTED '
         + 'dans ce fichier.');
     }
+  });
+
+  it('renameDrgElement : renomme l’élément, sa variable et les expressions', () => {
+    const { renameDrgElement } = renameNodeModule;
+    const reparer = 'applyElement (src/properties.ts), renommage de '
+      + 'setElementProperties.';
+    sentinel(typeof renameDrgElement === 'function',
+      '`renameDrgElement` n\'est plus une fonction.', reparer);
+    const definitions = {
+      drgElement: [
+        { __$$element: 'inputData', '@_id': '_a', '@_name': 'Montant',
+          variable: { '@_id': '_va', '@_name': 'Montant' } },
+        { __$$element: 'decision', '@_id': '_d', '@_name': 'D',
+          variable: { '@_id': '_vd', '@_name': 'D' },
+          informationRequirement: [ { '@_id': '_ir', requiredInput: { '@_href': '#_a' } } ],
+          expression: { __$$element: 'literalExpression', '@_id': '_e',
+            text: { __$$text: 'Montant * 2' } } }
+      ]
+    };
+    renameDrgElement({ definitions, newName: 'Somme', index: 0,
+      externalDmnModelsByNamespaceMap: new Map(),
+      shouldRenameReferencedExpressions: true });
+    sentinel(definitions.drgElement[0]['@_name'] === 'Somme'
+      && definitions.drgElement[0].variable['@_name'] === 'Somme',
+    'renameDrgElement ne renomme plus l\'élément et sa variable.', reparer);
+    sentinel(definitions.drgElement[1].expression.text.__$$text === 'Somme * 2',
+      'renameDrgElement ne met plus à jour les expressions FEEL qui citent '
+      + 'l\'élément (« ' + definitions.drgElement[1].expression.text.__$$text + ' »).',
+      reparer);
   });
 
   it('addStandaloneNode : même signature, crée l’élément ET sa shape', () => {
@@ -181,8 +218,11 @@ describe('sentinelles KIE', () => {
     const node = element.shadowRoot.querySelector(
       '.react-flow__node[data-id="#_remise"]');
     const box = node.getBoundingClientRect();
+    // composed : le mouseup doit atteindre window, où d3-drag
+    // (reactflow) attend la fin du geste — sinon le glisser reste
+    // ouvert et le test suivant le poursuit
     const options = {
-      bubbles: true, view: window, button: 0,
+      bubbles: true, composed: true, view: window, button: 0,
       clientX: box.x + box.width / 2, clientY: box.y + box.height / 2
     };
     for (const type of [ 'mousedown', 'mouseup', 'click' ]) {
@@ -233,18 +273,31 @@ describe('sentinelles KIE', () => {
   });
 
   it('menus PatternFly dans le shadow root : classe du menu ouvert', async () => {
+    // le panneau de propriétés ne s'affiche que si l'éditeur tient
+    // dans la fenêtre : ne pas dépendre de la taille laissée par un
+    // autre test
+    await page.viewport(1300, 900);
     await mountRemise();
     const reparer = 'SHADOW_MENU_SELECTOR (kie-coupling.ts) — sans lui, un '
       + 'clic sur une option de menu (langage d\'expression…) est perdu.';
-    const toggle = element.shadowRoot.querySelector(
-      '.kie-dmn-editor--properties-panel-toggle-button');
-    toggle.click();
-    const select = await eventually(() => element.shadowRoot.querySelector(
-      '.pf-v5-c-select__toggle-button, .pf-v5-c-select__toggle'));
-    sentinel(select, 'le champ « Expression language » (Select PatternFly) a disparu.',
+    // ouvrir le panneau de propriétés — l'éditeur peut l'ouvrir ou le
+    // fermer lui-même pendant qu'il s'installe : on vérifie l'état
+    // réel à chaque essai plutôt que de basculer à l'aveugle
+    const bouton = () => element.shadowRoot.querySelector(
+      '.pf-v5-c-drawer.pf-m-expanded .pf-v5-c-select button');
+    for (let i = 0; i < 8 && !bouton(); i++) {
+      if (!element.shadowRoot.querySelector('.pf-v5-c-drawer.pf-m-expanded')) {
+        // clic programmatique : un clic souris au mauvais instant peut
+        // amorcer un glisser de nœud que reactflow poursuit après le
+        // démontage de l'élément (erreur non gérée)
+        element.shadowRoot.querySelector(
+          '.kie-dmn-editor--properties-panel-toggle-button')?.click();
+      }
+      await eventually(bouton, 1000);
+    }
+    sentinel(bouton(), 'aucun Select PatternFly dans le panneau de propriétés.',
       reparer);
-    element.shadowRoot.querySelector('.pf-v5-c-select__toggle-button, .pf-v5-c-select__toggle')
-      .click();
+    await userEvent.click(bouton());
     sentinel(await eventually(() => element.shadowRoot.querySelector(
       SHADOW_MENU_SELECTOR + ' .pf-v5-c-select__menu-item'), 3000),
     `le menu ouvert n'est plus un \`${ SHADOW_MENU_SELECTOR }\` du shadow root.`,

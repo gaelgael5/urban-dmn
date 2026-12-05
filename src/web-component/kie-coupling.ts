@@ -92,5 +92,6 @@ export const KIE_DEEP_IMPORTS = {
   '@kie-tools/dmn-editor/dist/mutations/addStandaloneNode':
     [ 'addStandaloneNode' ],
   '@kie-tools/dmn-editor/dist/diagram/nodes/NodeTypes': [ 'NODE_TYPES' ],
+  '@kie-tools/dmn-editor/dist/mutations/renameNode': [ 'renameDrgElement' ],
   '@kie-tools/dmn-marshaller/dist/normalization/normalize': [ 'normalize' ]
 } as const;
