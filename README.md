@@ -39,7 +39,8 @@ et livré en **paquet Python** servi depuis FastAPI / Starlette.
   <urban-dmn></urban-dmn>
   <script type="module">
     const editor = document.querySelector("urban-dmn");
-    editor.setXml(monXmlDmn);          // DMN 1.0 → 1.6, mis à niveau en mémoire
+    editor.setXml(monXmlDmn);          // DMN 1.0 → 1.6, mis à niveau en mémoire ;
+                                       // la vue se cadre sur tout le dessin
     editor.addEventListener("urban-dmn-change", () => {
       const xml = editor.getXml();     // réexport DMN 1.6, DMNDI compris
     });

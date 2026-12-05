@@ -38,6 +38,16 @@ export const VIEWPORT_TRANSFORM =
   /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)\s*scale\((-?[\d.]+)\)/;
 
 /**
+ * reactflow's « fit view » control, which KIE configures with its own
+ * fit options (maxZoom 1, minZoom 0.1). Clicked by the component to
+ * frame the drawing after `setXml`: KIE exposes no fit-view API.
+ */
+export const FIT_VIEW_SELECTOR = '.react-flow__controls-fitview';
+
+/** A node of the DRD as rendered by reactflow. */
+export const NODE_SELECTOR = '.react-flow__node';
+
+/**
  * `hide-properties-panel` hides these two pieces of the editor (the
  * toggle button and the drawer panel).
  */

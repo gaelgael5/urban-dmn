@@ -15,6 +15,14 @@ Corrections :
   geste en cours. Visible surtout en posant des éléments depuis la
   palette, un dépôt sur deux.
 
+Ajout :
+
+- **`setXml` cadre la vue sur tout le dessin** (zoom ≤ 100 %), au
+  lieu de l'ouvrir sur l'origine : un dessin loin de l'origine ne
+  donne plus un écran vide. Sans `urban-dmn-change`, sans toucher
+  au fichier. Un élément caché au moment du `setXml` (onglet de
+  l'hôte affiché plus tard) est cadré quand il devient visible.
+
 Changement de comportement :
 
 - `addReferencedNode` **sans `position`** pose désormais le nœud au

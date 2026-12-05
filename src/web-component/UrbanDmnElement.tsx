@@ -38,7 +38,8 @@ import {
   type UrbanDmnErrorCode
 } from '../errors.ts';
 import {
-  BACK_TO_DIAGRAM_SELECTOR, PANE_SELECTOR, SELECTED_NODE_SELECTOR,
+  BACK_TO_DIAGRAM_SELECTOR, FIT_VIEW_SELECTOR, NODE_SELECTOR,
+  PANE_SELECTOR, SELECTED_NODE_SELECTOR,
   VIEWPORT_SELECTOR, VIEWPORT_TRANSFORM
 } from './kie-coupling.ts';
 import {
@@ -150,6 +151,11 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   #lastSelectionIds = '';
   #hidePropertiesPanel = false;
   #readOnly = false;
+  /** Un cadrage demandé par `setXml` et pas encore fait. */
+  #fitPending = false;
+  /** Invalide un cadrage en cours quand un nouveau `setXml` arrive. */
+  #fitGeneration = 0;
+  #resizeObserver: ResizeObserver | null = null;
 
   constructor() {
     super();
@@ -215,11 +221,22 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       attributes: true,
       attributeFilter: [ 'class' ]
     });
+
+    // un setXml fait pendant que l'élément était caché (onglet de
+    // l'hôte affiché plus tard) se cadre quand il prend une taille
+    this.#resizeObserver = new ResizeObserver(() => {
+      if (this.#fitPending) {
+        this.#fitToDrawing();
+      }
+    });
+    this.#resizeObserver.observe(this);
   }
 
   disconnectedCallback(): void {
     this.#selectionObserver?.disconnect();
     this.#selectionObserver = null;
+    this.#resizeObserver?.disconnect();
+    this.#resizeObserver = null;
     this.#root?.unmount();
     this.#root = null;
   }
@@ -254,8 +271,97 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     }
     this.#render();
     if (failure) {
+      this.#fitPending = false;
       this.#emitError(failure.code, failure.message, 'setXml');
+    } else {
+      this.#fitPending = true;
+      this.#fitToDrawing();
     }
+  }
+
+  /**
+   * Cadre la vue sur tout le dessin après `setXml` (epic Retours
+   * d'intégration Ossie) : KIE ouvre toujours la vue sur l'origine,
+   * et un dessin loin de l'origine laissait croire à un écran vide.
+   * KIE n'offre pas d'API de cadrage : on actionne son propre bouton
+   * « fit view », qui porte SES options (zoom ≤ 100 %, ≥ 10 %) —
+   * plutôt que de recalculer la vue, qu'on ne saurait de toute façon
+   * pas poser. Le cadrage ne touche que la vue : ni le modèle, ni
+   * `urban-dmn-change`.
+   *
+   * Il faut attendre que reactflow ait MESURÉ les nœuds (son cadrage
+   * ignore les nœuds sans taille). Élément caché ou de taille nulle :
+   * le cadrage reste en attente et le ResizeObserver le relance.
+   */
+  #fitToDrawing(): void {
+    const generation = ++this.#fitGeneration;
+    const deadline = performance.now() + 5000;
+    const attempt = () => {
+      if (generation !== this.#fitGeneration || !this.#fitPending
+        || this.#state.kind !== 'open') {
+        return;
+      }
+      const pane = this.#shadow.querySelector(PANE_SELECTOR);
+      const box = pane?.getBoundingClientRect();
+      if (!box || box.width === 0 || box.height === 0) {
+        // caché ou pas encore rendu : le ResizeObserver reprendra
+        if (pane || performance.now() > deadline) {
+          return;
+        }
+        requestAnimationFrame(attempt);
+        return;
+      }
+      const hasShapes = (this.#state.model.definitions['dmndi:DMNDI']
+        ?.['dmndi:DMNDiagram'] ?? []).some((d) =>
+        (d['dmndi:DMNDiagramElement'] ?? []).some(
+          (e) => e.__$$element === 'dmndi:DMNShape'));
+      if (!hasShapes) {
+        // diagramme vide : la vue par défaut convient
+        this.#fitPending = false;
+        return;
+      }
+      const nodes = [ ...this.#shadow.querySelectorAll(NODE_SELECTOR) ];
+      const measured = nodes.length > 0 && nodes.every((n) =>
+        n.getBoundingClientRect().width > 0);
+      const button = this.#shadow.querySelector<HTMLElement>(FIT_VIEW_SELECTOR);
+      if (!measured || !button) {
+        if (performance.now() < deadline) {
+          requestAnimationFrame(attempt);
+        }
+        return;
+      }
+      this.#fitPending = false;
+      this.#clickFitUntilViewMoves(button, generation);
+    };
+    attempt();
+  }
+
+  /**
+   * Le cadrage de reactflow ne fait RIEN (sans erreur) tant que son
+   * magasin n'a pas les tailles de tous les nœuds, ce qui arrive
+   * quelques images après leur rendu — instant que le DOM ne permet
+   * pas d'observer. On réactionne donc le bouton jusqu'à ce que la
+   * vue bouge, au plus quelques fois : le cadrage est idempotent, et
+   * une vue déjà cadrée ne bouge pas (on s'arrête alors au plafond).
+   */
+  #clickFitUntilViewMoves(button: HTMLElement, generation: number): void {
+    const viewport = this.#shadow.querySelector<HTMLElement>(VIEWPORT_SELECTOR);
+    const before = viewport?.style.transform;
+    let tries = 0;
+    const tick = () => {
+      if (generation !== this.#fitGeneration || !button.isConnected) {
+        return;
+      }
+      if (tries > 0 && viewport?.style.transform !== before) {
+        return;
+      }
+      if (tries++ >= 8) {
+        return;
+      }
+      button.click();
+      setTimeout(tick, 150);
+    };
+    tick();
   }
 
   getXml(): string {

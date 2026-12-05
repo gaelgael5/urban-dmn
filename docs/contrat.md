@@ -86,9 +86,9 @@ l'appelant avale l'exception.
 
 | Méthode | Rend | Codes d'erreur possibles |
 |---|---|---|
-| `setXml(xml, options?)` | `void` — **ne lève jamais** : un document illisible s'affiche en message dans le composant, émet l'événement et renseigne `lastError` / `lastErrorCode`. Accepte DMN 1.0 → 1.6, mis à niveau en mémoire. `options.referencedObjects` renomme les éléments rattachés | `document_vide`, `xml_invalide` (par événement) |
+| `setXml(xml, options?)` | `void` — **ne lève jamais** : un document illisible s'affiche en message dans le composant, émet l'événement et renseigne `lastError` / `lastErrorCode`. Accepte DMN 1.0 → 1.6, mis à niveau en mémoire. `options.referencedObjects` renomme les éléments rattachés. La vue du schéma est **cadrée sur tout le dessin** (zoom ≤ 100 %), sans `urban-dmn-change` ; un élément caché au moment du `setXml` est cadré quand il devient visible | `document_vide`, `xml_invalide` (par événement) |
 | `getXml()` | `string` — DMN 1.6, DMNDI compris | `aucun_modele` |
-| `addReferencedNode(options)` | `string` — id de l'Input Data (ou Knowledge Source) créée, rattachée à l'objet hôte | `lecture_seule`, `aucun_modele` |
+| `addReferencedNode(options)` | `string` — id de l'Input Data (ou Knowledge Source) créée, rattachée à l'objet hôte. Sans `options.position`, posée au centre de la partie visible du schéma ((80, 80) si le schéma n'est pas affiché) | `lecture_seule`, `aucun_modele` |
 | `setElementReference(elementId, objet)` | `void` — pose ou remplace la référence d'une Input Data / Knowledge Source existante ; renomme si `objet.nom` | `lecture_seule`, `aucun_modele`, `element_inconnu`, `element_non_rattachable` |
 | `references()` | `ReferenceEntry[]` | `aucun_modele` |
 | `refreshReferencedNames(objets)` | `number` — éléments renommés | `lecture_seule`, `aucun_modele` |

@@ -25,7 +25,9 @@ import * as normalizeModule
 import { UrbanDmnElement } from '../../src/index.ts';
 import {
   BACK_TO_DIAGRAM_SELECTOR,
+  FIT_VIEW_SELECTOR,
   KIE_DEEP_IMPORTS,
+  NODE_SELECTOR,
   PANE_SELECTOR,
   PORTAL_ROOT_CLASSES,
   PROPERTIES_PANEL_SELECTORS,
@@ -205,6 +207,28 @@ describe('sentinelles KIE', () => {
       `le viewport (\`${ VIEWPORT_SELECTOR }\`) ne porte plus de `
       + `transform translate()/scale() lisible : « ${ viewport?.style.transform } ».`,
       reparer);
+  });
+
+  it('cadrage : le bouton « fit view » existe et recadre la vue', async () => {
+    await mountRemise();
+    const reparer = 'FIT_VIEW_SELECTOR / NODE_SELECTOR (kie-coupling.ts) — '
+      + 'sans eux, setXml ne cadre plus la vue sur le dessin.';
+    sentinel(element.shadowRoot.querySelector(NODE_SELECTOR),
+      `les nœuds ne sont plus des \`${ NODE_SELECTOR }\`.`, reparer);
+    const button = element.shadowRoot.querySelector(FIT_VIEW_SELECTOR);
+    sentinel(button, `le bouton \`${ FIT_VIEW_SELECTOR }\` a disparu.`, reparer);
+    const viewport = element.shadowRoot.querySelector(VIEWPORT_SELECTOR);
+    // déplacer la vue loin du dessin, puis cadrer : elle doit revenir
+    await eventually(() => false, 1200);
+    const pane = element.shadowRoot.querySelector(PANE_SELECTOR);
+    for (let i = 0; i < 6; i++) {
+      pane.dispatchEvent(new WheelEvent('wheel', { deltaY: -1000, bubbles: true }));
+    }
+    await eventually(() => false, 400);
+    const loin = viewport.style.transform;
+    button.click();
+    sentinel(await eventually(() => viewport.style.transform !== loin, 3000),
+      'le bouton « fit view » ne déplace plus la vue.', reparer);
   });
 
   it('panneau de propriétés : les pièces masquées existent', async () => {
