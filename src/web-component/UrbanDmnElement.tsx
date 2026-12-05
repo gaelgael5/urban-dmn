@@ -47,6 +47,15 @@ import {
   dmndiStyleOf, setDmndiStyleOn, shapeOf, strokeStylesCss
 } from '../node-style.ts';
 import { componentStyleSheet, editorStyleSheet } from './styles.ts';
+import {
+  exportCapabilities, produceExport, resolveRequest
+} from '../export/export.ts';
+import {
+  ExportError,
+  type ExportCapabilities,
+  type ExportRequest,
+  type ExportResult
+} from '../export/types.ts';
 
 type State =
   | { kind: 'empty' }
@@ -558,6 +567,55 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     }
     throw this.#fail('editeur_indisponible',
       'The editor produced no SVG in time.', 'getDiagramSvg');
+  }
+
+  /**
+   * Ce que le composant sait exporter (standard d'export urban-*,
+   * globals b86658f8). Statique : répond avant tout `setXml` et sur
+   * un élément jamais attaché.
+   */
+  async getExportCapabilities(): Promise<ExportCapabilities> {
+    return exportCapabilities();
+  }
+
+  /**
+   * Produit un export (SVG ou PNG du DRD, XML DMN), DEPUIS LE MODÈLE
+   * et non depuis l'éditeur affiché : l'élément peut être caché, hors
+   * écran ou n'avoir jamais été mis dans la page (exigence du
+   * standard, §2). Aucun effet de bord : ni vue, ni sélection, ni
+   * événement de modification.
+   */
+  async exportDiagram(request: ExportRequest): Promise<ExportResult> {
+    try {
+      if (this.#state.kind !== 'open') {
+        // la requête d'abord : une requête invalide se dit comme
+        // telle, même sans document
+        resolveRequest(request);
+        throw new ExportError('EXPORT_NO_DOCUMENT', 'No DMN model is open.');
+      }
+      const state = this.#state;
+      return await produceExport({
+        model: state.model,
+        build: () => state.marshaller.builder.build(state.model),
+        strokeStyles: this.#strokeStyles
+      }, request);
+    } catch (error) {
+      // le rejet ExportError est le canal du standard ; l'événement
+      // urban-dmn-error suit la règle du contrat v1 (toute méthode en
+      // échec l'émet), avec le code du standard en exportCode
+      const exportError = error instanceof ExportError ? error
+        : new ExportError('EXPORT_FAILED', String(error), undefined,
+          { cause: error });
+      this.dispatchEvent(new CustomEvent<ErrorDetail>(ERROR_EVENT, {
+        detail: {
+          code: 'export_impossible',
+          message: exportError.message,
+          operation: 'exportDiagram',
+          exportCode: exportError.code
+        }
+      }));
+      throw exportError;
+    }
   }
 
   /**

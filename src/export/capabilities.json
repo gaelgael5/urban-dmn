@@ -1,0 +1,45 @@
+{
+  "standard": "1",
+  "formats": [
+    {
+      "id": "svg",
+      "label": "SVG image",
+      "mediaType": "image/svg+xml",
+      "extension": "svg",
+      "output": "text",
+      "genres": [ { "id": "drd", "label": "Schéma des exigences de décision" } ],
+      "versions": [ { "id": "1.1", "label": "SVG 1.1" } ],
+      "scope": "document",
+      "options": [
+        { "id": "margin", "label": "Margin (px)", "type": "number", "default": 20, "min": 0, "max": 500 },
+        { "id": "background", "label": "Background", "type": "string", "default": "#ffffff" }
+      ]
+    },
+    {
+      "id": "png",
+      "label": "PNG image",
+      "mediaType": "image/png",
+      "extension": "png",
+      "output": "binary",
+      "genres": [ { "id": "drd", "label": "Schéma des exigences de décision" } ],
+      "versions": [ { "id": "1.2", "label": "PNG 1.2" } ],
+      "scope": "document",
+      "options": [
+        { "id": "margin", "label": "Margin (px)", "type": "number", "default": 20, "min": 0, "max": 500 },
+        { "id": "background", "label": "Background", "type": "string", "default": "#ffffff" },
+        { "id": "scale", "label": "Scale", "type": "number", "default": 2, "min": 1, "max": 4 }
+      ]
+    },
+    {
+      "id": "dmn",
+      "label": "DMN XML",
+      "mediaType": "application/xml",
+      "extension": "dmn",
+      "output": "text",
+      "genres": [ { "id": "decision", "label": "Decision model (DMN with DMNDI)" } ],
+      "versions": [ { "id": "1.6", "label": "DMN 1.6" } ],
+      "scope": "document",
+      "options": []
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "name": "urban-dmn",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "DMN decision editor web component built on Apache KIE's React DMN editor.",
   "type": "module",
   "license": "Apache-2.0",
