@@ -113,6 +113,7 @@ function View(props: {
   onCreateTable: () => void;
   onTableEdit: (edit: TableEdit) => void;
   edit: DrdEditHandlers;
+  history: { canUndo: boolean; canRedo: boolean; undo(): void; redo(): void };
 }) {
   const { state } = props;
 
@@ -160,6 +161,16 @@ function View(props: {
           onEdit={props.onTableEdit}
         />
       )}
+      {!props.readOnly && (
+        <div className="urban-dmn-history" role="group" aria-label="Historique">
+          <button type="button" className="urban-dmn-undo" title="Annuler (Ctrl+Z)"
+            aria-label="Annuler" disabled={!props.history.canUndo}
+            onClick={props.history.undo}>↶</button>
+          <button type="button" className="urban-dmn-redo" title="Rétablir (Ctrl+Y)"
+            aria-label="Rétablir" disabled={!props.history.canRedo}
+            onClick={props.history.redo}>↷</button>
+        </div>
+      )}
       {props.attachLabel !== null && props.openedDecision === null && (
         <div className="urban-dmn-attach-bar">
           <button type="button" onClick={props.onAttach}>
@@ -203,6 +214,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     this.#shadow = this.attachShadow({ mode: 'open' });
     this.#container = document.createElement('div');
     this.#container.className = 'urban-dmn-container';
+    this.#container.addEventListener('keydown', this.#onKeyDown);
     this.#shadow.appendChild(this.#container);
 
     // the provided/fetched editor sheet first (kept for
@@ -275,6 +287,9 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
         // appartiennent au document précédent
         this.#strokeStyles = new Map();
         this.#selectedIds = [];
+        // on n'annule pas l'ouverture d'un fichier
+        this.#undoStack = [];
+        this.#redoStack = [];
         this.#setOpenedNode(undefined);
         this.#fitKey += 1;
       } catch (error) {
@@ -888,11 +903,96 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     const state = this.#openState('mutateModel');
     const model = structuredClone(state.model);
     const result = mutate(model);
-    this.#state = { ...state, model };
-    this.#render();
-    this.dispatchEvent(new CustomEvent(CHANGE_EVENT));
+    this.#commit(model);
     return result;
   }
+
+  // ── annuler / rétablir (ticket 0d758aa9)
+  //
+  // Par instantanés du modèle, pris au point unique d'écriture
+  // (#commit) : une écriture = une étape, qu'elle vienne d'un geste
+  // (#gesture) ou d'une méthode de l'hôte (#mutateModel) — l'hôte qui
+  // ajoute un nœud voit Ctrl+Z le retirer, comme un geste. Écarté : des
+  // commandes inverses par opération, autant de code que d'opérations
+  // et autant d'occasions d'oublier un cas ; le modèle est petit.
+
+  static readonly #HISTORY_LIMIT = 100;
+  #undoStack: Normalized<DmnLatestModel>[] = [];
+  #redoStack: Normalized<DmnLatestModel>[] = [];
+
+  /** Remplace le modèle par `model` (déjà modifié) : une étape d'historique. */
+  #commit(model: Normalized<DmnLatestModel>): void {
+    if (this.#state.kind !== 'open') {
+      return;
+    }
+    this.#undoStack.push(this.#state.model);
+    if (this.#undoStack.length > UrbanDmnElement.#HISTORY_LIMIT) {
+      this.#undoStack.shift();
+    }
+    this.#redoStack = [];
+    this.#replaceModel(model);
+  }
+
+  #replaceModel(model: Normalized<DmnLatestModel>): void {
+    if (this.#state.kind !== 'open') {
+      return;
+    }
+    this.#state = { ...this.#state, model };
+    if (this.#openedNodeId !== undefined && !(model.definitions.drgElement ?? [])
+      .some((e) => e['@_id'] === this.#openedNodeId)) {
+      // la décision dont la table était ouverte n'existe plus
+      this.#setOpenedNode(undefined);
+    }
+    this.#render();
+    this.dispatchEvent(new CustomEvent(CHANGE_EVENT));
+  }
+
+  #undo = (): void => {
+    const previous = this.#undoStack.pop();
+    if (this.#readOnly || !previous || this.#state.kind !== 'open') {
+      if (previous) {
+        this.#undoStack.push(previous);
+      }
+      return;
+    }
+    this.#redoStack.push(this.#state.model);
+    this.#replaceModel(previous);
+  };
+
+  #redo = (): void => {
+    const next = this.#redoStack.pop();
+    if (this.#readOnly || !next || this.#state.kind !== 'open') {
+      if (next) {
+        this.#redoStack.push(next);
+      }
+      return;
+    }
+    this.#undoStack.push(this.#state.model);
+    this.#replaceModel(next);
+  };
+
+  /**
+   * Ctrl+Z / ⌘Z annule, Ctrl+Y / Ctrl+Maj+Z / ⌘Maj+Z rétablit — sauf
+   * pendant une saisie : là, ces touches restent celles du champ.
+   */
+  #onKeyDown = (event: KeyboardEvent): void => {
+    const target = event.composedPath()[0];
+    if (target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement
+      || target instanceof HTMLSelectElement) {
+      return;
+    }
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+      return;
+    }
+    const key = event.key.toLowerCase();
+    if (key === 'z' && !event.shiftKey) {
+      event.preventDefault();
+      this.#undo();
+    } else if (key === 'y' || (key === 'z' && event.shiftKey)) {
+      event.preventDefault();
+      this.#redo();
+    }
+  };
 
   #onCloseTable = (): void => this.closeDecisionTable();
 
@@ -941,14 +1041,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     if (!apply(model.definitions)) {
       return false;
     }
-    this.#state = { ...this.#state, model };
-    if (this.#openedNodeId !== undefined && !(model.definitions.drgElement ?? [])
-      .some((e) => e['@_id'] === this.#openedNodeId)) {
-      // la décision dont la table était ouverte n'existe plus
-      this.#setOpenedNode(undefined);
-    }
-    this.#render();
-    this.dispatchEvent(new CustomEvent(CHANGE_EVENT));
+    this.#commit(model);
     return true;
   }
 
@@ -1041,6 +1134,8 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
         onOpenTable={this.#onOpenTable}
         onCreateTable={this.#onCreateTable}
         onTableEdit={this.#onTableEdit}
+        history={{ canUndo: this.#undoStack.length > 0, canRedo: this.#redoStack.length > 0,
+          undo: this.#undo, redo: this.#redo }}
         edit={this.#edit}
       />
     );

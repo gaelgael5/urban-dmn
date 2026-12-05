@@ -532,9 +532,36 @@ const THEME_CSS = reactFlowCss + `
  * dès qu'un élément rattachable est sélectionné, sans menu caché,
  * insensible au pan/zoom du schéma, au-dessus de la couche du
  * schéma (z-index 1 > 0). */
-.urban-dmn-attach-bar {
+/* Annuler / rétablir : en bas à gauche, au-dessus du schéma comme de
+ * la table ; la commande « Rattacher » se range à sa droite. */
+.urban-dmn-history {
   position: absolute;
   left: 12px;
+  bottom: 12px;
+  z-index: 1;
+  display: flex;
+  gap: 4px;
+}
+
+.urban-dmn-history button {
+  width: 32px;
+  height: 30px;
+  font: 18px/1 var(--urban-dmn-font-family, Arial, Helvetica, sans-serif);
+  border: 1px solid var(--urban-dmn-border, #d2d2d2);
+  border-radius: 4px;
+  background: var(--urban-dmn-surface, #ffffff);
+  color: var(--urban-dmn-text, #151515);
+  cursor: pointer;
+}
+
+.urban-dmn-history button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.urban-dmn-attach-bar {
+  position: absolute;
+  left: 96px;
   bottom: 12px;
   z-index: 1;
 }
