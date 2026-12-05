@@ -2,21 +2,15 @@
  * Style isolation and theming, against the BUILT artifact
  * (`npm run build` must have run): a hostile framework-free page
  * displays the editor without altering it, and without being
- * altered by it; themes switch live; floating panels portaled to
- * document.body stay styled.
+ * altered by it; themes switch live. Its styles live in its shadow
+ * root only: nothing is fetched, nothing is added to the document.
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  applyTheme, KIE_THEME, OSSIE_THEME, provideEditorCss
+  applyTheme, KIE_THEME, OSSIE_THEME
 } from '../../dist/urban-dmn.js';
-import builtCss from '../../dist/urban-dmn.css?raw';
 import loanApproval from '../fixtures/loan-approval.dmn?raw';
-
-// the Vite dev server serves the built CSS as a JS module, so the
-// component cannot fetch it next to its own module as it does in
-// production: hand it over explicitly (public API)
-provideEditorCss(builtCss);
 
 async function until(condition, { timeout = 15000, step = 100 } = {}) {
   const start = Date.now();
@@ -68,7 +62,7 @@ async function openEditor() {
     element.shadowRoot.textContent.includes('Loan approval'));
   await until(() =>
     element.shadowRoot.adoptedStyleSheets.some(
-      (s) => s.cssRules.length > 100));
+      (s) => s.cssRules.length > 20));
 }
 
 describe('style isolation', () => {
@@ -107,35 +101,6 @@ describe('style isolation', () => {
       .toBe(headBefore);
   });
 
-  it('floating panels portaled to document.body stay styled', async () => {
-    await openEditor();
-
-    const overlaysButton = [
-      ...element.shadowRoot.querySelectorAll('button')
-    ].find((b) =>
-      (b.getAttribute('title') ?? '').toLowerCase().includes('overlays'));
-    expect(overlaysButton).toBeDefined();
-    overlaysButton.click();
-
-    // the popover lands OUTSIDE the shadow root, in document.body…
-    const popover = await until(() =>
-      document.body.querySelector('.pf-v5-c-popover'));
-    expect(element.shadowRoot.contains(popover)).toBe(false);
-
-    // …but the document-level portal sheet styles it
-    const content = popover.querySelector('.pf-v5-c-popover__content');
-    const style = getComputedStyle(content);
-    expect(style.backgroundColor).toBe('rgb(255, 255, 255)');
-    expect(style.fontFamily).toContain('RedHatText');
-
-    // and it is positioned over the viewport, not at 0,0
-    const box = popover.getBoundingClientRect();
-    expect(box.width).toBeGreaterThan(50);
-    expect(box.height).toBeGreaterThan(50);
-
-    // the host paragraph is still untouched by the portal sheet
-    expect(getComputedStyle(paragraph).color).toBe('rgb(255, 0, 0)');
-  });
 });
 
 describe('theming by CSS variables', () => {
@@ -167,20 +132,4 @@ describe('theming by CSS variables', () => {
       .toBe('rgb(255, 255, 255)');
   });
 
-  it('themes the portaled floating panels too', async () => {
-    await openEditor();
-    applyTheme(element, OSSIE_THEME);
-
-    const overlaysButton = [
-      ...element.shadowRoot.querySelectorAll('button')
-    ].find((b) =>
-      (b.getAttribute('title') ?? '').toLowerCase().includes('overlays'));
-    overlaysButton.click();
-    const popover = await until(() =>
-      document.body.querySelector('.pf-v5-c-popover'));
-
-    const content = popover.querySelector('.pf-v5-c-popover__content');
-    expect(getComputedStyle(content).fontFamily)
-      .toContain('IBM Plex Sans');
-  });
 });

@@ -6,6 +6,17 @@ import { playwright } from '@vitest/browser-playwright';
 const executablePath = process.env.CHROMIUM_EXECUTABLE_PATH || undefined;
 
 export default defineConfig({
+  // Dependencies optimized up front: discovered one test file at a
+  // time, Vite re-optimizes in the middle of the run and the browser
+  // iframes of the next files never become ready (seen on a cold
+  // cache — the CI's case).
+  optimizeDeps: {
+    include: [
+      'react', 'react-dom', 'react-dom/client', 'react/jsx-runtime',
+      'reactflow', '@kie-tools/dmn-marshaller',
+      '@kie-tools/dmn-marshaller/dist/normalization/normalize'
+    ]
+  },
   test: {
     // The DMN marshaller needs DOMParser and the editor needs a real
     // layout engine: every test runs in a browser.

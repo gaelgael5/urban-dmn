@@ -1,9 +1,6 @@
 import * as React from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import {
-  DmnEditor, type DmnEditorRef
-} from '@kie-tools/dmn-editor/dist/DmnEditor';
-import {
   getMarshaller,
   type DmnLatestModel,
   type DmnMarshaller
@@ -12,19 +9,20 @@ import {
   normalize, type Normalized
 } from '@kie-tools/dmn-marshaller/dist/normalization/normalize';
 import {
-  addStandaloneNode
-} from '@kie-tools/dmn-editor/dist/mutations/addStandaloneNode';
-import {
-  NODE_TYPES
-} from '@kie-tools/dmn-editor/dist/diagram/nodes/NodeTypes';
-import {
   CHANGE_EVENT,
   SELECTION_EVENT,
   VIEW_EVENT,
   type SelectedElement,
   type AddReferencedNodeOptions,
+  type DecisionEntry,
+  type ElementProperties,
+  type ElementPropertiesPatch,
+  type ModelProperties,
+  type ModelPropertiesPatch,
+  type PropertyChoices,
   type HostObject,
   type ReferenceEntry,
+  type ReferencedKind,
   type SetXmlOptions,
   type UrbanDmnApi,
   type UrbanDmnDelegates,
@@ -37,16 +35,26 @@ import {
   type ErrorDetail,
   type UrbanDmnErrorCode
 } from '../errors.ts';
+import { DrdView, type DrdEditHandlers, type DrdViewApi } from '../drd/DrdView.tsx';
 import {
-  BACK_TO_DIAGRAM_SELECTOR, SELECTED_NODE_SELECTOR
-} from './kie-coupling.ts';
+  addNode, connect, deleteItems, materialize, renameElement, setNodeBounds
+} from '../drd/mutations.ts';
+import { nodeSizeOf, readDiagram } from '../drd/diagram.ts';
+import { TableView } from '../table/TableView.tsx';
+import { applyTableEdit, createTable, type TableEdit } from '../table/table.ts';
+import type { Box } from '../drd/shapes.ts';
+import { renderDrdSvg } from '../export/drd-svg.ts';
 import {
   listReferences, referenceOf, refreshNames, setReferenceOn
 } from '../references.ts';
 import {
-  dmndiStyleOf, setDmndiStyleOn, shapeOf, strokeStylesCss
+  applyElement, applyModel, choices, diffElement, diffModel,
+  PropertyError, readElement, readModel
+} from '../properties.ts';
+import {
+  dmndiStyleOf, setDmndiStyleOn, shapeOf
 } from '../node-style.ts';
-import { componentStyleSheet, editorStyleSheet } from './styles.ts';
+import { componentStyleSheet } from './styles.ts';
 import {
   exportCapabilities, produceExport, resolveRequest
 } from '../export/export.ts';
@@ -56,6 +64,29 @@ import {
   type ExportRequest,
   type ExportResult
 } from '../export/types.ts';
+
+/**
+ * La nature rattachable (vocabulaire du contrat) d'une nature DMN,
+ * ou null. `bkm` est le nom court du contrat ; le fichier dit
+ * `businessKnowledgeModel`.
+ */
+function referencedKindOf(nature: string): ReferencedKind | null {
+  switch (nature) {
+  case 'inputData': return 'inputData';
+  case 'knowledgeSource': return 'knowledgeSource';
+  case 'decision': return 'decision';
+  case 'businessKnowledgeModel': return 'bkm';
+  default: return null;
+  }
+}
+
+/** La nature DMN créée pour chaque `kind` du contrat. */
+const NATURE_OF_KIND: Record<ReferencedKind, string> = {
+  inputData: 'inputData',
+  knowledgeSource: 'knowledgeSource',
+  decision: 'decision',
+  bkm: 'businessKnowledgeModel'
+};
 
 type State =
   | { kind: 'empty' }
@@ -71,17 +102,26 @@ function View(props: {
   readOnly: boolean;
   attachLabel: string | null;
   onAttach: () => void;
-  onModelChange: (model: Normalized<DmnLatestModel>) => void;
-  editorRef: React.Ref<DmnEditorRef>;
-  onOpenedNodeChange: (nodeId: string | undefined) => void;
+  strokeStyles: ReadonlyMap<string, 'dashed' | 'dotted'>;
+  fitKey: number;
+  onSelectionChange: (ids: string[]) => void;
+  viewApi: React.MutableRefObject<DrdViewApi | null>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  openedDecision: any | null;
+  onCloseTable: () => void;
+  onOpenTable: (id: string) => void;
+  onCreateTable: () => void;
+  onTableEdit: (edit: TableEdit) => void;
+  edit: DrdEditHandlers;
+  history: { canUndo: boolean; canRedo: boolean; undo(): void; redo(): void };
 }) {
   const { state } = props;
 
   if (state.kind === 'empty') {
     return (
       <div className="urban-dmn-message">
-        No DMN file loaded. Call <code>setXml(xml)</code> on the
-        <code>&lt;urban-dmn&gt;</code> element.
+        Aucun fichier DMN ouvert. Appeler <code>setXml(xml)</code> sur
+        l'élément <code>&lt;urban-dmn&gt;</code>.
       </div>
     );
   }
@@ -89,7 +129,7 @@ function View(props: {
   if (state.kind === 'error') {
     return (
       <div className="urban-dmn-error" role="alert">
-        <strong>This DMN file could not be opened.</strong>
+        <strong>Ce fichier DMN ne peut pas être ouvert.</strong>
         <div>{state.message}</div>
       </div>
     );
@@ -97,22 +137,41 @@ function View(props: {
 
   return (
     <>
-      {/* l'éditeur KIE vit dans sa propre couche d'empilement : ses
-        * z-index internes (le tiroir PatternFly est à 100) ne peuvent
-        * plus passer au-dessus des commandes du composant. Surenchérir
-        * sur leurs valeurs recasserait à la prochaine version de KIE. */}
-      <div className="urban-dmn-editor-layer">
-        <DmnEditor
-          ref={props.editorRef}
-          model={state.model}
-          originalVersion={state.marshaller.originalVersion}
-          onModelChange={props.onModelChange}
-          onOpenedBoxedExpressionEditorNodeChange={props.onOpenedNodeChange}
-          isReadOnly={props.readOnly}
-          locale="en"
+      {/* le schéma reste monté quand la table est ouverte : on y
+        * revient avec la même vue (déplacement, zoom) */}
+      <div className="urban-dmn-editor-layer"
+        hidden={props.openedDecision !== null}>
+        <DrdView
+          definitions={state.model.definitions}
+          strokeStyles={props.strokeStyles}
+          fitKey={props.fitKey}
+          onSelectionChange={props.onSelectionChange}
+          apiRef={props.viewApi}
+          readOnly={props.readOnly}
+          onOpenTable={props.onOpenTable}
+          {...props.edit}
         />
       </div>
-      {props.attachLabel !== null && (
+      {props.openedDecision !== null && (
+        <TableView
+          decision={props.openedDecision}
+          readOnly={props.readOnly}
+          onClose={props.onCloseTable}
+          onCreateTable={props.onCreateTable}
+          onEdit={props.onTableEdit}
+        />
+      )}
+      {!props.readOnly && (
+        <div className="urban-dmn-history" role="group" aria-label="Historique">
+          <button type="button" className="urban-dmn-undo" title="Annuler (Ctrl+Z)"
+            aria-label="Annuler" disabled={!props.history.canUndo}
+            onClick={props.history.undo}>↶</button>
+          <button type="button" className="urban-dmn-redo" title="Rétablir (Ctrl+Y)"
+            aria-label="Rétablir" disabled={!props.history.canRedo}
+            onClick={props.history.redo}>↷</button>
+        </div>
+      )}
+      {props.attachLabel !== null && props.openedDecision === null && (
         <div className="urban-dmn-attach-bar">
           <button type="button" onClick={props.onAttach}>
             Rattacher «&nbsp;{props.attachLabel}&nbsp;»…
@@ -124,12 +183,13 @@ function View(props: {
 }
 
 /**
- * `<urban-dmn>` — DMN decision editor, built on Apache KIE's React
- * DMN editor.
+ * `<urban-dmn>` — DMN decision editor: the decision requirements
+ * diagram (DRD) and the decision table, drawn by the component itself
+ * (no Apache KIE since the epic « Éditeur DMN maison »).
  *
- * The editor renders in a shadow root: its (sizeable) stylesheet is
- * adopted there and does not touch the host page, and the host
- * page's styles do not reach the editor. Theming goes through
+ * The editor renders in a shadow root: its stylesheet is adopted
+ * there and does not touch the host page, and the host page's styles
+ * do not reach the editor. Theming goes through
  * `--urban-dmn-*` CSS variables set on the element (see
  * `themes.ts`), which inherit into the shadow tree.
  */
@@ -139,40 +199,31 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   #root: Root | null = null;
   #state: State = { kind: 'empty' };
   #delegates: UrbanDmnDelegates = {};
-  #editorRef: React.RefObject<DmnEditorRef> =
-    React.createRef<DmnEditorRef>();
+  #viewApi: React.MutableRefObject<DrdViewApi | null> = { current: null };
   #openedNodeId: string | undefined;
   /** Styles de trait (présentation seule, hors fichier). */
-  #strokeStyles = new Map<string, 'dashed' | 'dotted'>();
-  #strokeSheet = new CSSStyleSheet();
-  #selectionObserver: MutationObserver | null = null;
-  #lastSelectionIds = '';
-  #hidePropertiesPanel = false;
+  #strokeStyles: ReadonlyMap<string, 'dashed' | 'dotted'> = new Map();
+  #selectedIds: string[] = [];
   #readOnly = false;
+  /** Incrémenté à chaque `setXml` réussi : la vue se cadre sur le dessin. */
+  #fitKey = 0;
 
   constructor() {
     super();
     this.#shadow = this.attachShadow({ mode: 'open' });
     this.#container = document.createElement('div');
     this.#container.className = 'urban-dmn-container';
+    this.#container.addEventListener('keydown', this.#onKeyDown);
     this.#shadow.appendChild(this.#container);
 
-    // the editor's sheet first, the component's one last so its
-    // :host declarations (theme mapping) win the cascade; the
-    // editor's sheet is shared and fills asynchronously; the stroke
-    // sheet is per-instance (per-node dash patterns)
-    this.#shadow.adoptedStyleSheets =
-      [ editorStyleSheet(), componentStyleSheet(), this.#strokeSheet ];
+    this.#shadow.adoptedStyleSheets = [ componentStyleSheet() ];
   }
 
   static get observedAttributes(): string[] {
-    return [ 'hide-properties-panel', 'readonly' ];
+    return [ 'readonly' ];
   }
 
   attributeChangedCallback(name: string): void {
-    if (name === 'hide-properties-panel') {
-      this.hidePropertiesPanel = this.hasAttribute('hide-properties-panel');
-    }
     if (name === 'readonly') {
       this.readOnly = this.hasAttribute('readonly');
     }
@@ -202,23 +253,9 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       this.#root = createRoot(this.#container);
     }
     this.#render();
-
-    // la sélection du DRD se lit sur les nœuds reactflow (classe
-    // `selected`, attribut data-id) : seul point d'observation
-    // stable sans modifier KIE
-    this.#selectionObserver = new MutationObserver(
-      () => this.#emitSelectionIfChanged());
-    this.#selectionObserver.observe(this.#container, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: [ 'class' ]
-    });
   }
 
   disconnectedCallback(): void {
-    this.#selectionObserver?.disconnect();
-    this.#selectionObserver = null;
     this.#root?.unmount();
     this.#root = null;
   }
@@ -238,9 +275,15 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
           refreshNames(model.definitions, options.referencedObjects);
         }
         this.#state = { kind: 'open', marshaller, model };
-        // les styles de trait sont une présentation du document ouvert
-        this.#strokeStyles.clear();
-        this.#strokeSheet.replaceSync('');
+        // les styles de trait, la sélection et la table ouverte
+        // appartiennent au document précédent
+        this.#strokeStyles = new Map();
+        this.#selectedIds = [];
+        // on n'annule pas l'ouverture d'un fichier
+        this.#undoStack = [];
+        this.#redoStack = [];
+        this.#setOpenedNode(undefined);
+        this.#fitKey += 1;
       } catch (error) {
         failure = {
           code: 'xml_invalide',
@@ -269,10 +312,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     }
     const definitions = this.#state.model.definitions;
     const out: SelectedElement[] = [];
-    for (const node of this.#shadow.querySelectorAll(
-      SELECTED_NODE_SELECTOR)) {
-      const raw = node.getAttribute('data-id') ?? '';
-      const elementId = raw.startsWith('#') ? raw.slice(1) : raw;
+    for (const elementId of this.#selectedIds) {
       const pools = [
         ...(definitions.drgElement ?? []),
         ...(definitions.artifact ?? [])
@@ -293,34 +333,23 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     return out;
   }
 
-  /** Cache le panneau de propriétés interne de l'éditeur. */
-  get hidePropertiesPanel(): boolean {
-    return this.#hidePropertiesPanel;
-  }
-
-  set hidePropertiesPanel(value: boolean) {
-    this.#hidePropertiesPanel = Boolean(value);
-    this.#container.classList.toggle(
-      'urban-dmn-no-properties', this.#hidePropertiesPanel);
-  }
-
-  #emitSelectionIfChanged(): void {
-    const selection = this.selection;
-    const ids = selection.map((s) => s.elementId).sort().join('|');
-    if (ids === this.#lastSelectionIds) {
+  #onSelectionChange = (ids: string[]): void => {
+    if (ids.slice().sort().join('|') === this.#selectedIds.slice().sort().join('|')) {
       return;
     }
-    this.#lastSelectionIds = ids;
+    this.#selectedIds = ids;
+    const selection = this.selection;
     this.#render();
     this.dispatchEvent(new CustomEvent(SELECTION_EVENT, {
       detail: { selection }
     }));
-  }
+  };
 
   /**
-   * L'élément rattachable visé par la commande « Rattacher » : une
-   * seule Input Data ou Knowledge Source sélectionnée, un délégué
-   * `attach` fourni, et pas de lecture seule.
+   * L'élément rattachable visé par la commande « Rattacher » : un
+   * seul élément rattachable sélectionné (Input Data, Knowledge
+   * Source, Decision, BKM), un délégué `attach` fourni, et pas de
+   * lecture seule.
    */
   #attachCandidate(): SelectedElement | null {
     if (this.#readOnly || !this.#delegates.attach) {
@@ -331,10 +360,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       return null;
     }
     const candidate = selection[0];
-    return candidate.nature === 'inputData'
-      || candidate.nature === 'knowledgeSource'
-      ? candidate
-      : null;
+    return referencedKindOf(candidate.nature) ? candidate : null;
   }
 
   #onAttach = (): void => {
@@ -346,7 +372,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       try {
         const objet = await this.#delegates.attach?.({
           elementId: candidate.elementId,
-          kind: candidate.nature as 'inputData' | 'knowledgeSource',
+          kind: referencedKindOf(candidate.nature) as ReferencedKind,
           reference: candidate.reference
         });
         if (objet) {
@@ -380,23 +406,11 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       })
       ?? options.cle;
     const kind = options.kind ?? 'inputData';
+    const position = options.position ?? this.#viewCenterFor(160, 80);
 
     return this.#mutateModel((model) => {
-      const { href } = addStandaloneNode({
-        definitions: model.definitions,
-        drdIndex: 0,
-        newNode: {
-          type: NODE_TYPES[kind],
-          bounds: {
-            '@_x': options.position?.x ?? 80,
-            '@_y': options.position?.y ?? 80,
-            '@_width': 160,
-            '@_height': 80
-          }
-        },
-        externalModelsByNamespace: undefined
-      });
-      const id = href.startsWith('#') ? href.slice(1) : href;
+      const id = addNode(model.definitions, NATURE_OF_KIND[kind],
+        { ...position, width: 160, height: 80 }, name);
 
       const element = (model.definitions.drgElement ?? []).find(
         (e) => e['@_id'] === id);
@@ -425,6 +439,94 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   }
 
   /**
+   * Coin haut-gauche d'une forme `width × height` centrée dans la
+   * partie VISIBLE du schéma, en coordonnées du DRD. Sans position,
+   * un nœud créé par l'hôte arrivait en (80, 80) fixe : invisible dès
+   * que l'utilisateur avait déplacé la vue (epic Retours
+   * d'intégration Ossie). Repli VOLONTAIRE sur (80, 80) quand la vue
+   * n'est pas mesurable (éditeur pas encore rendu, caché, de taille
+   * nulle, ou table de décision ouverte) : c'était le comportement
+   * documenté, et il n'y a alors pas de « partie visible » à viser.
+   */
+  #viewCenterFor(width: number, height: number): { x: number; y: number } {
+    if (this.#openedNodeId !== undefined) {
+      return { x: 80, y: 80 };
+    }
+    return this.#viewApi.current?.viewCenterFor(width, height) ?? { x: 80, y: 80 };
+  }
+
+  decisions(): DecisionEntry[] {
+    // depuis le modèle, pas depuis le dessin : une décision sans
+    // forme (posée hors de la vue, fichier d'un autre outil) doit
+    // pouvoir s'ouvrir aussi
+    return (this.#openState('decisions').model.definitions.drgElement ?? [])
+      .filter((e) => e.__$$element === 'decision')
+      .map((d) => ({
+        elementId: String(d['@_id']),
+        nom: String(d['@_name'] ?? ''),
+        aTable: d.expression?.__$$element === 'decisionTable'
+      }));
+  }
+
+  // ── API de propriétés (la grille de propriétés est celle de l'hôte)
+
+  getElementProperties(elementId: string): ElementProperties {
+    const operation = 'getElementProperties';
+    const state = this.#openState(operation);
+    return this.#properties(operation,
+      () => readElement(state.model.definitions, elementId));
+  }
+
+  setElementProperties(elementId: string, patch: ElementPropertiesPatch): boolean {
+    const operation = 'setElementProperties';
+    this.#assertWritable(operation);
+    const state = this.#openState(operation);
+    // valider et comparer sur le modèle courant AVANT toute écriture :
+    // une propriété refusée ne laisse rien d'écrit, et une écriture
+    // sans changement n'émet pas urban-dmn-change
+    const changes = this.#properties(operation,
+      () => diffElement(state.model.definitions, elementId, patch));
+    if (changes.length === 0) {
+      return false;
+    }
+    this.#mutateModel((model) => applyElement(model.definitions, elementId, changes));
+    return true;
+  }
+
+  getModelProperties(): ModelProperties {
+    return readModel(this.#openState('getModelProperties').model.definitions);
+  }
+
+  setModelProperties(patch: ModelPropertiesPatch): boolean {
+    const operation = 'setModelProperties';
+    this.#assertWritable(operation);
+    const state = this.#openState(operation);
+    const changes = this.#properties(operation,
+      () => diffModel(state.model.definitions, patch));
+    if (changes.length === 0) {
+      return false;
+    }
+    this.#mutateModel((model) => applyModel(model.definitions, changes));
+    return true;
+  }
+
+  getPropertyChoices(): PropertyChoices {
+    return choices(this.#openState('getPropertyChoices').model.definitions);
+  }
+
+  /** Traduit un refus du module de propriétés en erreur typée. */
+  #properties<T>(operation: string, run: () => T): T {
+    try {
+      return run();
+    } catch (error) {
+      if (error instanceof PropertyError) {
+        throw this.#fail(error.code, error.message, operation);
+      }
+      throw error;
+    }
+  }
+
+  /**
    * Pose (ou remplace) la référence hôte d'une Input Data ou d'une
    * Knowledge Source EXISTANTE — la face programmatique de la
    * commande « Rattacher ». Renomme l'élément si `nom` est donné.
@@ -437,16 +539,20 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     const operation = 'setElementReference';
     this.#assertWritable(operation);
     const state = this.#openState(operation);
-    const element = (state.model.definitions.drgElement ?? []).find(
-      (e) => e['@_id'] === elementId);
+    // une annotation (artefact) est un élément connu mais non
+    // rattachable : le dire comme tel, pas « inconnu »
+    const element = [
+      ...(state.model.definitions.drgElement ?? []),
+      ...(state.model.definitions.artifact ?? [])
+    ].find((e) => e['@_id'] === elementId);
     if (!element) {
       throw this.#fail('element_inconnu',
         'No DMN element with id ' + elementId + '.', operation);
     }
-    if (element.__$$element !== 'inputData'
-      && element.__$$element !== 'knowledgeSource') {
+    if (!referencedKindOf(element.__$$element)) {
       throw this.#fail('element_non_rattachable',
-        'Only Input Data and Knowledge Sources carry a host reference '
+        'Only Input Data, Knowledge Sources, Decisions and BKMs carry a '
+        + 'host reference '
         + '(element ' + elementId + ' is a ' + element.__$$element + ').',
         operation);
     }
@@ -532,12 +638,15 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     if (traitStyle === undefined) {
       return;
     }
+    // une nouvelle Map : la vue redessine les nœuds sur l'identité
+    const next = new Map(this.#strokeStyles);
     if (traitStyle === 'solid') {
-      this.#strokeStyles.delete(elementId);
+      next.delete(elementId);
     } else {
-      this.#strokeStyles.set(elementId, traitStyle);
+      next.set(elementId, traitStyle);
     }
-    this.#strokeSheet.replaceSync(strokeStylesCss(this.#strokeStyles));
+    this.#strokeStyles = next;
+    this.#render();
   }
 
   references(): ReferenceEntry[] {
@@ -551,22 +660,15 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   }
 
   /**
-   * Le schéma courant en SVG (la vignette de la galerie), produit
-   * par l'éditeur embarqué.
+   * Le schéma courant en SVG (la vignette de la galerie), dessiné
+   * depuis le modèle comme l'export SVG : il ne dépend pas de
+   * l'affichage (élément caché ou jamais attaché compris).
    */
   async getDiagramSvg(): Promise<string> {
-    this.#openState('getDiagramSvg');
-    // l'éditeur rend undefined tant que son instance reactflow
-    // n'est pas enregistrée (course au montage) : on insiste
-    for (let attempt = 0; attempt < 300; attempt += 1) {
-      const svg = await this.#editorRef.current?.getDiagramSvg();
-      if (svg) {
-        return svg;
-      }
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-    }
-    throw this.#fail('editeur_indisponible',
-      'The editor produced no SVG in time.', 'getDiagramSvg');
+    const state = this.#openState('getDiagramSvg');
+    return renderDrdSvg(state.model.definitions, {
+      margin: 20, background: '#ffffff', strokeStyles: this.#strokeStyles
+    }).svg;
   }
 
   /**
@@ -694,26 +796,27 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       throw this.#fail('aucune_decision',
         'The model has no decision.', operation);
     }
-    for (let attempt = 0; attempt < 60; attempt += 1) {
-      if (this.#editorRef.current) {
-        this.#editorRef.current.openBoxedExpressionEditor(id);
-        return id;
-      }
-      await new Promise((resolve) => requestAnimationFrame(resolve));
+    const target = decisions.find((d) => d['@_id'] === id);
+    if (!target) {
+      throw this.#fail('element_inconnu',
+        'No decision with id ' + id + '.', operation);
     }
-    throw this.#fail('editeur_indisponible',
-      'The editor did not mount in time.', operation);
+    this.#setOpenedNode(id);
+    this.#render();
+    // la promesse se résout table AFFICHÉE : le rendu de React est
+    // asynchrone, et l'hôte qui enchaîne sur la table doit l'y trouver
+    // (élément non attaché : rien ne s'affichera, on n'attend pas)
+    for (let frame = 0; frame < 60 && this.isConnected
+      && !this.#shadow.querySelector('.urban-dmn-table-view'); frame += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 16));
+    }
+    return id;
   }
 
-  /**
-   * Returns to the diagram view. KIE exposes no API for this: the
-   * editor's own "Back to Diagram" control is clicked (workaround,
-   * see docs/faisabilite.md). No-op when the diagram is shown.
-   */
+  /** Retour au schéma ; sans effet si le schéma est affiché. */
   closeDecisionTable(): void {
-    const back = this.#shadow.querySelector<HTMLElement>(
-      BACK_TO_DIAGRAM_SELECTOR);
-    back?.click();
+    this.#setOpenedNode(undefined);
+    this.#render();
   }
 
   /** Id of the decision whose boxed expression is open, if any. */
@@ -780,23 +883,200 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     const state = this.#openState('mutateModel');
     const model = structuredClone(state.model);
     const result = mutate(model);
-    this.#state = { ...state, model };
-    this.#render();
-    this.dispatchEvent(new CustomEvent(CHANGE_EVENT));
+    this.#commit(model);
     return result;
   }
 
-  #onModelChange = (model: Normalized<DmnLatestModel>): void => {
+  // ── annuler / rétablir (ticket 0d758aa9)
+  //
+  // Par instantanés du modèle, pris au point unique d'écriture
+  // (#commit) : une écriture = une étape, qu'elle vienne d'un geste
+  // (#gesture) ou d'une méthode de l'hôte (#mutateModel) — l'hôte qui
+  // ajoute un nœud voit Ctrl+Z le retirer, comme un geste. Écarté : des
+  // commandes inverses par opération, autant de code que d'opérations
+  // et autant d'occasions d'oublier un cas ; le modèle est petit.
+
+  static readonly #HISTORY_LIMIT = 100;
+  #undoStack: Normalized<DmnLatestModel>[] = [];
+  #redoStack: Normalized<DmnLatestModel>[] = [];
+
+  /** Remplace le modèle par `model` (déjà modifié) : une étape d'historique. */
+  #commit(model: Normalized<DmnLatestModel>): void {
+    if (this.#state.kind !== 'open') {
+      return;
+    }
+    this.#undoStack.push(this.#state.model);
+    if (this.#undoStack.length > UrbanDmnElement.#HISTORY_LIMIT) {
+      this.#undoStack.shift();
+    }
+    this.#redoStack = [];
+    this.#replaceModel(model);
+  }
+
+  #replaceModel(model: Normalized<DmnLatestModel>): void {
     if (this.#state.kind !== 'open') {
       return;
     }
     this.#state = { ...this.#state, model };
-    if (!this.#readOnly) {
-      this.dispatchEvent(new CustomEvent(CHANGE_EVENT));
+    if (this.#openedNodeId !== undefined && !(model.definitions.drgElement ?? [])
+      .some((e) => e['@_id'] === this.#openedNodeId)) {
+      // la décision dont la table était ouverte n'existe plus
+      this.#setOpenedNode(undefined);
+    }
+    this.#render();
+    this.dispatchEvent(new CustomEvent(CHANGE_EVENT));
+  }
+
+  #undo = (): void => {
+    const previous = this.#undoStack.pop();
+    if (this.#readOnly || !previous || this.#state.kind !== 'open') {
+      if (previous) {
+        this.#undoStack.push(previous);
+      }
+      return;
+    }
+    this.#redoStack.push(this.#state.model);
+    this.#replaceModel(previous);
+  };
+
+  #redo = (): void => {
+    const next = this.#redoStack.pop();
+    if (this.#readOnly || !next || this.#state.kind !== 'open') {
+      if (next) {
+        this.#redoStack.push(next);
+      }
+      return;
+    }
+    this.#undoStack.push(this.#state.model);
+    this.#replaceModel(next);
+  };
+
+  /**
+   * Ctrl+Z / ⌘Z annule, Ctrl+Y / Ctrl+Maj+Z / ⌘Maj+Z rétablit — sauf
+   * pendant une saisie : là, ces touches restent celles du champ.
+   */
+  #onKeyDown = (event: KeyboardEvent): void => {
+    const target = event.composedPath()[0];
+    if (target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement
+      || target instanceof HTMLSelectElement) {
+      return;
+    }
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+      return;
+    }
+    const key = event.key.toLowerCase();
+    if (key === 'z' && !event.shiftKey) {
+      event.preventDefault();
+      this.#undo();
+    } else if (key === 'y' || (key === 'z' && event.shiftKey)) {
+      event.preventDefault();
+      this.#redo();
     }
   };
 
-  #onOpenedNodeChange = (nodeId: string | undefined): void => {
+  #onCloseTable = (): void => this.closeDecisionTable();
+
+  #onOpenTable = (id: string): void => {
+    void this.openDecisionTable(id).catch(() => {
+      // l'erreur a déjà été émise (urban-dmn-error) par openDecisionTable
+    });
+  };
+
+  /** Une modification de la table ouverte (cellule, ligne, colonne…). */
+  #onTableEdit = (edit: TableEdit): void => {
+    const id = this.#openedNodeId;
+    if (id !== undefined) {
+      this.#gesture((definitions) => applyTableEdit(definitions, id, edit));
+    }
+  };
+
+  /** « Créer une table » sur la décision ouverte qui n'en a pas. */
+  #onCreateTable = (): void => {
+    const id = this.#openedNodeId;
+    if (id !== undefined) {
+      this.#gesture((definitions) => createTable(definitions, id));
+    }
+  };
+
+  // ── gestes du schéma : chacun = une écriture du modèle, un
+  // urban-dmn-change (jamais en lecture seule, où la vue ne les offre
+  // d'ailleurs pas)
+
+  /**
+   * Applique un geste ; `apply` rend false quand il n'y a rien à
+   * écrire (lien refusé par la norme, nom inchangé…) : alors aucun
+   * événement. Un fichier sans DMNDI dont la vue a proposé une
+   * disposition la reçoit d'abord, dans la même écriture.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  #gesture(apply: (definitions: any) => boolean): boolean {
+    if (this.#readOnly || this.#state.kind !== 'open') {
+      return false;
+    }
+    const model = structuredClone(this.#state.model);
+    const view = readDiagram(model.definitions);
+    if (view.generated) {
+      materialize(model.definitions, view.nodes);
+    }
+    if (!apply(model.definitions)) {
+      return false;
+    }
+    this.#commit(model);
+    return true;
+  }
+
+  #edit: DrdEditHandlers = {
+    onCreate: (kind, point) => {
+      const size = nodeSizeOf(kind);
+      let id: string | null = null;
+      // le nœud est centré sous le pointeur, aligné sur la grille
+      const snap = (n: number) => Math.round(n / 20) * 20;
+      this.#gesture((definitions) => {
+        id = addNode(definitions, kind, { x: snap(point.x - size.width / 2),
+          y: snap(point.y - size.height / 2), ...size });
+        return true;
+      });
+      return id;
+    },
+    onMove: (id: string, box: Box) => {
+      this.#gesture((definitions) => setNodeBounds(definitions, id, box));
+    },
+    onConnect: (sourceId, targetId) =>
+      this.#gesture((definitions) => connect(definitions, sourceId, targetId) !== null),
+    onRename: (id, name) => {
+      const trimmed = name.trim();
+      this.#gesture((definitions) => {
+        const element = [ ...(definitions.drgElement ?? []), ...(definitions.artifact ?? []) ]
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          .find((e: any) => e['@_id'] === id);
+        if (!element) {
+          return false;
+        }
+        if (element.__$$element === 'textAnnotation') {
+          // une annotation porte un texte, qui peut être vide
+          if ((element.text?.__$$text ?? '') === name) {
+            return false;
+          }
+          element.text = { __$$text: name };
+          return true;
+        }
+        // un nom vide est refusé : l'ancien nom reste
+        if (trimmed === '' || trimmed === element['@_name']) {
+          return false;
+        }
+        renameElement(definitions, id, trimmed);
+        return true;
+      });
+    },
+    onDelete: (nodeIds, edgeIds) => {
+      this.#gesture((definitions) => {
+        deleteItems(definitions, nodeIds, edgeIds);
+        return nodeIds.length + edgeIds.length > 0;
+      });
+    }
+  };
+
+  #setOpenedNode(nodeId: string | undefined): void {
     if (nodeId === this.#openedNodeId) {
       return;
     }
@@ -808,10 +1088,15 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
         ? { vue: 'schema' }
         : { vue: 'table', decisionId: nodeId }
     }));
-  };
+  }
 
   #render(): void {
     const candidate = this.#attachCandidate();
+    const state = this.#state;
+    const opened = state.kind === 'open' && this.#openedNodeId !== undefined
+      ? (state.model.definitions.drgElement ?? []).find(
+        (e) => e['@_id'] === this.#openedNodeId)
+      : undefined;
     this.#root?.render(
       <View
         state={this.#state}
@@ -820,9 +1105,18 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
           ? candidate.nom || candidate.elementId
           : null}
         onAttach={this.#onAttach}
-        onModelChange={this.#onModelChange}
-        editorRef={this.#editorRef}
-        onOpenedNodeChange={this.#onOpenedNodeChange}
+        strokeStyles={this.#strokeStyles}
+        fitKey={this.#fitKey}
+        onSelectionChange={this.#onSelectionChange}
+        viewApi={this.#viewApi}
+        openedDecision={opened ?? null}
+        onCloseTable={this.#onCloseTable}
+        onOpenTable={this.#onOpenTable}
+        onCreateTable={this.#onCreateTable}
+        onTableEdit={this.#onTableEdit}
+        history={{ canUndo: this.#undoStack.length > 0, canRedo: this.#redoStack.length > 0,
+          undo: this.#undo, redo: this.#redo }}
+        edit={this.#edit}
       />
     );
   }

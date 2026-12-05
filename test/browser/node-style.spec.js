@@ -41,7 +41,7 @@ afterEach(() => {
 
 const nodeOf = (id) =>
   element.shadowRoot.querySelector(
-    '.react-flow__node[data-id="#' + id + '"]');
+    '.react-flow__node[data-id="' + id + '"]');
 
 describe('styles de nœud (DMNDI)', () => {
   it('pose fond, trait et police, et le rendu suit', async () => {
@@ -50,8 +50,9 @@ describe('styles de nœud (DMNDI)', () => {
     });
 
     await until(() =>
-      nodeOf('_remise')?.innerHTML.includes('rgba(15, 92, 85'));
-    expect(nodeOf('_remise').innerHTML).toContain('rgba(10, 60, 55');
+      nodeOf('_remise')?.innerHTML.includes('fill="#0f5c55"'));
+    expect(nodeOf('_remise').innerHTML).toContain('stroke="#0a3c37"');
+    expect(nodeOf('_remise').innerHTML).toContain('fill="#ffffff"');
 
     expect(element.getNodeStyle('_remise')).toMatchObject({
       fond: '#0f5c55', trait: '#0a3c37', police: '#ffffff'
@@ -101,7 +102,7 @@ describe('styles de nœud (DMNDI)', () => {
     expect(element.getNodeStyle(id).fond).toBe('#dbe7f6');
     expect(element.getXml()).toContain('FillColor');
     await until(() =>
-      nodeOf(id)?.innerHTML.includes('rgba(219, 231, 246'));
+      nodeOf(id)?.innerHTML.includes('fill="#dbe7f6"'));
   });
 
   it('traitStyle pointillé : appliqué au rendu, absent du fichier', async () => {

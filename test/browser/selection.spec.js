@@ -36,7 +36,7 @@ beforeEach(async () => {
   element.setXml(referenced);
   await until(() =>
     element.shadowRoot.querySelector(
-      '.react-flow__node[data-id="#_ref-input"]'));
+      '.react-flow__node[data-id="_ref-input"]'));
   await wait(400);
 });
 
@@ -62,7 +62,7 @@ describe('sélection remontée à l’hôte', () => {
       (e) => events.push(e.detail.selection));
 
     clickOn(element.shadowRoot.querySelector(
-      '.react-flow__node[data-id="#_ref-input"]'));
+      '.react-flow__node[data-id="_ref-input"]'));
 
     await until(() => events.length >= 1);
     expect(events[0]).toEqual([ {
@@ -84,7 +84,7 @@ describe('sélection remontée à l’hôte', () => {
       (e) => events.push(e.detail.selection));
 
     clickOn(element.shadowRoot.querySelector(
-      '.react-flow__node[data-id="#_ref-ks"]'));
+      '.react-flow__node[data-id="_ref-ks"]'));
     await until(() => events.length >= 1);
     expect(events.at(-1)[0]).toMatchObject({
       elementId: '_ref-ks',
@@ -99,7 +99,7 @@ describe('sélection remontée à l’hôte', () => {
       (e) => events.push(e.detail.selection));
 
     const node = element.shadowRoot.querySelector(
-      '.react-flow__node[data-id="#_ref-input"]');
+      '.react-flow__node[data-id="_ref-input"]');
     clickOn(node);
     await until(() => events.length === 1);
 
@@ -112,20 +112,6 @@ describe('sélection remontée à l’hôte', () => {
     clickOn(element.shadowRoot.querySelector('.react-flow__pane'));
     await until(() => events.length === 2);
     expect(events[1]).toEqual([]);
-  });
-
-  it('le panneau de propriétés KIE se masque sur demande', async () => {
-    const button = () => element.shadowRoot.querySelector(
-      '.kie-dmn-editor--properties-panel-toggle-button');
-    await until(() => button());
-    expect(getComputedStyle(button()).display).not.toBe('none');
-
-    element.setAttribute('hide-properties-panel', '');
-    expect(element.hidePropertiesPanel).toBe(true);
-    expect(getComputedStyle(button()).display).toBe('none');
-
-    element.removeAttribute('hide-properties-panel');
-    expect(getComputedStyle(button()).display).not.toBe('none');
   });
 
   it('sans modèle : selection vide, jamais d’erreur', () => {

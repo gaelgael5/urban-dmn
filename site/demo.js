@@ -16,6 +16,16 @@ const CATALOGUE = [
     cle: 'CON-POLITIQUE-COMMERCIALE', type: 'constraint',
     nom: 'Politique commerciale', kind: 'knowledgeSource',
     style: { fond: '#f7ecd7', trait: '#c9a227' }
+  },
+  {
+    cle: 'REG-REMISE-FIDELITE', type: 'business-rule',
+    nom: 'Remise fidélité', kind: 'decision',
+    style: { fond: '#e9f2f1', trait: '#0f5c55' }
+  },
+  {
+    cle: 'BAR-TARIFS', type: 'reference-table',
+    nom: 'Barème des tarifs', kind: 'bkm',
+    style: { fond: '#efe7f7', trait: '#6b4fa0' }
   }
 ];
 
@@ -87,6 +97,8 @@ export function wire(mod, { fixturesBase = './' } = {}) {
   /* ---- sélection : la property grid, c'est l'hôte ---- */
 
   const selectionInfo = document.getElementById('selection-info');
+  const proprietes = document.getElementById('selection-proprietes');
+  let selectionnee = null;
   principal.addEventListener('urban-dmn-selection', (event) => {
     const selection = event.detail.selection;
     selectionInfo.textContent = selection.length === 0
@@ -95,6 +107,39 @@ export function wire(mod, { fixturesBase = './' } = {}) {
         `${ s.nom || s.elementId } (${ s.nature })`
         + (s.reference ? ` → ${ s.reference.cle }` : ' — non rattaché')
       ).join(' ; ');
+    // la grille de propriétés de l'hôte, en miniature : nom et
+    // description de l'élément sélectionné, par l'API de propriétés
+    selectionnee = null;
+    proprietes.hidden = true;
+    if (selection.length !== 1) {
+      return;
+    }
+    try {
+      const props = principal.getElementProperties(selection[0].elementId);
+      selectionnee = props.elementId;
+      proprietes.elements.nom.disabled = !props.champs.includes('nom');
+      proprietes.elements.nom.value = props.nom ?? '';
+      proprietes.elements.description.value = props.description ?? '';
+      proprietes.hidden = false;
+    } catch {
+      // un élément sans propriétés éditables : pas de grille
+    }
+  });
+  proprietes.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!selectionnee) {
+      return;
+    }
+    const patch = { description: proprietes.elements.description.value };
+    if (!proprietes.elements.nom.disabled) {
+      patch.nom = proprietes.elements.nom.value;
+    }
+    try {
+      const change = principal.setElementProperties(selectionnee, patch);
+      dire(change ? 'Propriétés appliquées.' : 'Rien à changer.');
+    } catch (e) {
+      dire(`${ e.code } : ${ e.message }`, true);
+    }
   });
 
   /* ---- panneau XML ---- */
