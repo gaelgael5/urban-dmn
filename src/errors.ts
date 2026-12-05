@@ -34,7 +34,12 @@ export type UrbanDmnErrorCode =
   /** The embedded editor did not become ready in time. */
   | 'editeur_indisponible'
   /** An internal invariant broke — a defect of the component. */
-  | 'erreur_interne';
+  | 'erreur_interne'
+  /**
+   * `exportDiagram` rejected (with an `ExportError`, export
+   * standard): the standard's code is in `ErrorDetail.exportCode`.
+   */
+  | 'export_impossible';
 
 /** Detail of the `urban-dmn-error` event. */
 export interface ErrorDetail {
@@ -42,6 +47,8 @@ export interface ErrorDetail {
   message: string;
   /** Public operation that failed (`setXml`, `getXml`…). */
   operation: string;
+  /** For `export_impossible`: the `ExportError` code of the standard. */
+  exportCode?: string;
 }
 
 /**

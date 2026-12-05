@@ -49,3 +49,23 @@ def test_mount_on_fastapi():
 
 def test_version_is_pinnable():
     assert urban_dmn.__version__
+
+
+def test_export_capabilities_are_published_for_servers():
+    """Standard d'export urban-* (§1.1) : un serveur annonce les
+    formats sans navigateur, depuis le paquet."""
+    import json
+    from pathlib import Path
+
+    data = json.loads(
+        (Path(urban_dmn.__file__).parent / "static" / "export-capabilities.json")
+        .read_text(encoding="utf-8"))
+    assert data["standard"] == "1"
+    assert data["component"] == {
+        "name": "urban-dmn", "version": urban_dmn.__version__}
+    assert [f["id"] for f in data["formats"]] == ["svg", "png", "dmn"]
+
+    client = _mounted_client()
+    served = client.get("/api/dmn/export-capabilities.json")
+    assert served.status_code == 200
+    assert served.json() == data

@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- DRD de référence de l'export (ticket « Exports selon le standard
+     urban-* ») : 2 décisions, 2 données d'entrée, 1 modèle de
+     connaissance, les trois sortes d'exigences, coloration DMNDI. -->
+<definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/"
+             xmlns:dmndi="https://www.omg.org/spec/DMN/20230324/DMNDI/"
+             xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/"
+             xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/"
+             id="_eligibilite"
+             name="Éligibilité au prêt"
+             namespace="https://urban-dmn.example/eligibilite">
+  <inputData id="_demandeur" name="Demandeur">
+    <variable id="_demandeur-var" name="Demandeur" typeRef="Any" />
+  </inputData>
+  <inputData id="_montant" name="Montant demandé">
+    <variable id="_montant-var" name="Montant demandé" typeRef="number" />
+  </inputData>
+  <businessKnowledgeModel id="_bareme" name="Barème de risque">
+    <variable id="_bareme-var" name="Barème de risque" />
+    <encapsulatedLogic id="_bareme-logic">
+      <literalExpression id="_bareme-expr"><text>"faible"</text></literalExpression>
+    </encapsulatedLogic>
+  </businessKnowledgeModel>
+  <decision id="_risque" name="Niveau de risque">
+    <variable id="_risque-var" name="Niveau de risque" typeRef="string" />
+    <informationRequirement id="_ir-demandeur">
+      <requiredInput href="#_demandeur" />
+    </informationRequirement>
+    <knowledgeRequirement id="_kr-bareme">
+      <requiredKnowledge href="#_bareme" />
+    </knowledgeRequirement>
+    <literalExpression id="_risque-expr"><text>"faible"</text></literalExpression>
+  </decision>
+  <decision id="_eligible" name="Prêt éligible">
+    <variable id="_eligible-var" name="Prêt éligible" typeRef="boolean" />
+    <informationRequirement id="_ir-risque">
+      <requiredDecision href="#_risque" />
+    </informationRequirement>
+    <informationRequirement id="_ir-montant">
+      <requiredInput href="#_montant" />
+    </informationRequirement>
+    <literalExpression id="_eligible-expr"><text>true</text></literalExpression>
+  </decision>
+  <dmndi:DMNDI>
+    <dmndi:DMNDiagram id="_drd" name="DRD">
+      <dmndi:DMNShape id="_shape-eligible" dmnElementRef="_eligible">
+        <dc:Bounds x="300" y="40" width="180" height="80" />
+        <dmndi:DMNStyle id="_style-eligible">
+          <dmndi:FillColor red="219" green="234" blue="254" />
+          <dmndi:StrokeColor red="29" green="78" blue="216" />
+          <dmndi:FontColor red="30" green="58" blue="138" />
+        </dmndi:DMNStyle>
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="_shape-risque" dmnElementRef="_risque">
+        <dc:Bounds x="140" y="220" width="180" height="80" />
+        <dmndi:DMNStyle id="_style-risque">
+          <dmndi:FillColor red="254" green="243" blue="199" />
+          <dmndi:StrokeColor red="180" green="83" blue="9" />
+        </dmndi:DMNStyle>
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="_shape-montant" dmnElementRef="_montant">
+        <dc:Bounds x="480" y="220" width="180" height="60" />
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="_shape-demandeur" dmnElementRef="_demandeur">
+        <dc:Bounds x="140" y="400" width="180" height="60" />
+        <dmndi:DMNStyle id="_style-demandeur">
+          <dmndi:FillColor red="220" green="252" blue="231" />
+          <dmndi:StrokeColor red="21" green="128" blue="61" />
+        </dmndi:DMNStyle>
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="_shape-bareme" dmnElementRef="_bareme">
+        <dc:Bounds x="-120" y="220" width="180" height="80" />
+      </dmndi:DMNShape>
+      <dmndi:DMNEdge id="_edge-ir-risque" dmnElementRef="_ir-risque">
+        <di:waypoint x="230" y="220" />
+        <di:waypoint x="360" y="120" />
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="_edge-ir-montant" dmnElementRef="_ir-montant">
+        <di:waypoint x="570" y="220" />
+        <di:waypoint x="420" y="120" />
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="_edge-ir-demandeur" dmnElementRef="_ir-demandeur">
+        <di:waypoint x="230" y="400" />
+        <di:waypoint x="230" y="300" />
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="_edge-kr-bareme" dmnElementRef="_kr-bareme">
+        <di:waypoint x="60" y="260" />
+        <di:waypoint x="140" y="260" />
+      </dmndi:DMNEdge>
+    </dmndi:DMNDiagram>
+  </dmndi:DMNDI>
+</definitions>

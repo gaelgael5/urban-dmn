@@ -4,6 +4,9 @@
  */
 
 import type { UrbanDmnErrorCode } from '../errors.ts';
+import type {
+  ExportCapabilities, ExportRequest, ExportResult
+} from '../export/types.ts';
 
 /** Functional key of a host object. */
 export type ObjectKey = string;
@@ -220,6 +223,21 @@ export interface UrbanDmnApi {
    * never parses DMN itself. Throws when no model is open.
    */
   getSummary(): UrbanDmnSummary;
+
+  /**
+   * What the component can export, per the urban-* export standard
+   * (svg and png of the DRD, dmn XML). Static: answers before any
+   * `setXml`, even on an element never attached to the page.
+   */
+  getExportCapabilities(): Promise<ExportCapabilities>;
+
+  /**
+   * Produces an export from the MODEL (not from the displayed
+   * editor): works on a hidden, off-screen or never-attached
+   * element. Rejects with an `ExportError` (standard codes) and
+   * fires `urban-dmn-error` with code `export_impossible`.
+   */
+  exportDiagram(request: ExportRequest): Promise<ExportResult>;
 
   /**
    * Renames the elements attached to the given host objects —

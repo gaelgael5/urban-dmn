@@ -14,6 +14,8 @@ import {
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { exportCapabilitiesFile } from './export-capabilities.mjs';
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const run = (command) =>
@@ -39,6 +41,13 @@ cpSync(join(ROOT, 'dist/urban-dmn.css'), join(staticDir, 'urban-dmn.css'));
 
 // TypeScript types of the contract, for the host front
 cpSync(join(ROOT, 'dist/types'), join(staticDir, 'types'), { recursive: true });
+
+// export standard: the capabilities, readable without a browser
+writeFileSync(join(staticDir, 'export-capabilities.json'), JSON.stringify(
+  exportCapabilitiesFile(
+    JSON.parse(readFileSync(join(ROOT, 'src/export/capabilities.json'), 'utf8')),
+    JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))),
+  null, 2) + '\n');
 
 // align the Python version on package.json
 const version = JSON.parse(

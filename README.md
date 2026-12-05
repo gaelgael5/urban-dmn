@@ -66,6 +66,26 @@ bkm, references }`. Pour créer un fichier neuf avant d'ouvrir
 l'éditeur : `UrbanDmnElement.emptyXml({ name, namespace })` rend un
 DMN minimal valide.
 
+## Exports (standard urban-*)
+
+Le composant produit lui-même ses exports, selon le standard commun
+aux composants `urban-*` : une méthode dit ce qu'il sait faire, une
+autre produit le fichier.
+
+```js
+const caps = await editor.getExportCapabilities();
+// formats : svg et png du schéma (genre « drd »), dmn (XML avec DMNDI)
+const { content, filename } = await editor.exportDiagram({
+  format: "png", options: { scale: 2, background: "#ffffff" }
+});
+```
+
+L'export est dessiné **depuis le modèle**, pas depuis l'écran : il
+marche sur un éditeur caché, hors écran ou jamais mis dans la page.
+Sans élément, `exportDmn(xml, requête)` fait la même chose. Côté
+serveur, le paquet Python publie les capacités dans
+`static/export-capabilities.json`.
+
 ## Contrat et erreurs
 
 La surface publique (attributs, propriétés, méthodes, événements,

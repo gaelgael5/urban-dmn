@@ -2,6 +2,8 @@ import './style.css';
 
 export * from './contract/types.ts';
 export * from './errors.ts';
+export * from './export/types.ts';
+export { exportDmn } from './export/export.ts';
 export * from './themes.ts';
 export { provideEditorCss } from './web-component/styles.ts';
 export { UrbanDmnElement } from './web-component/UrbanDmnElement.tsx';

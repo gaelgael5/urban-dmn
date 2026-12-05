@@ -13,7 +13,7 @@ The page then loads ``<path>/urban-dmn.js`` (ES module) and
 
 from pathlib import Path
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -23,8 +23,9 @@ def mount(app, path: str = "/api/dmn") -> None:
 
     ``app`` is a FastAPI or Starlette application. The JS module is
     then available at ``{path}/urban-dmn.js``, the stylesheet at
-    ``{path}/urban-dmn.css`` and the TypeScript types under
-    ``{path}/types/``.
+    ``{path}/urban-dmn.css``, the TypeScript types under
+    ``{path}/types/`` and the export capabilities (urban-* export
+    standard) at ``{path}/export-capabilities.json``.
     """
 
     from starlette.staticfiles import StaticFiles

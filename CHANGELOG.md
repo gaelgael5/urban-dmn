@@ -4,7 +4,30 @@ Politique de version : semver, sur la surface décrite par
 [`docs/contrat.md`](docs/contrat.md) — une rupture de ce contrat
 impose une version majeure et est annoncée ici.
 
-## 0.2.0 — non publiée
+## 0.3.0 — non publiée
+
+Ajouts (aucune rupture du contrat v1) :
+
+- **Exports selon le standard urban-*** (docflow `globals`,
+  « STANDARD — Export des composants web urban-* », version 1) :
+  `getExportCapabilities()` et `exportDiagram(requête)`, formats
+  `svg` et `png` du schéma des exigences (genre `drd`) et `dmn` (XML
+  DMN 1.6 avec DMNDI). Options `margin`, `background`
+  (`transparent` permis), `scale` (1 à 4, PNG). Rejet par
+  `ExportError` (codes du standard) ; l'événement `urban-dmn-error`
+  porte le nouveau code `export_impossible` et le champ
+  `exportCode`.
+- L'export est dessiné **depuis le modèle** (positions, tailles et
+  couleurs DMNDI), aux formes de l'éditeur : il ne dépend ni de
+  l'affichage ni de l'éditeur embarqué, et marche sur un élément
+  caché, hors écran ou jamais attaché.
+- Fonction pure `exportDmn(xml, requête)`, sans élément.
+- Paquet Python : `static/export-capabilities.json`.
+
+`getDiagramSvg()` reste inchangée (vignette de galerie produite par
+l'éditeur).
+
+## 0.2.0 — 1er décembre 2026
 
 **Gel du contrat v1** : la surface publique est décrite et figée par
 [`docs/contrat.md`](docs/contrat.md) ; ce qui n'y figure pas est

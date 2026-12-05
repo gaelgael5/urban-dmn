@@ -37,6 +37,7 @@ jamais sur les textes.
 | `urban-dmn.js` | module ES ; son import **définit** l'élément `urban-dmn` (sauf s'il est déjà défini) |
 | `urban-dmn.css` | feuille de l'éditeur, chargée par le composant **à côté** de son module (sinon : `provideEditorCss`) |
 | `types/` | déclarations TypeScript |
+| `export-capabilities.json` | capacités d'export (paquet Python, `static/`), identiques à `getExportCapabilities()` |
 | Paquet Python `urban-dmn` | `urban_dmn.mount(app, path="/api/dmn")` sert les trois ci-dessus depuis FastAPI / Starlette ; `urban_dmn.__version__` |
 
 Le module se charge dans une **page vierge**, sans bundler ni
@@ -52,6 +53,8 @@ déclaration préalable (aucun `process` à déclarer) — gardé en CI par
 | `applyTheme(element, theme)`, `KIE_THEME`, `OSSIE_THEME`, type `UrbanDmnTheme` | thèmes (voir « Thème ») |
 | `CHANGE_EVENT`, `SELECTION_EVENT`, `VIEW_EVENT`, `ERROR_EVENT` | noms des événements |
 | `UrbanDmnError`, type `UrbanDmnErrorCode`, type `ErrorDetail` | erreurs typées |
+| `exportDmn(xml, requête)` | export sans élément, depuis un XML DMN (voir « Exports ») |
+| `ExportError`, types `ExportCapabilities`, `ExportFormat`, `ExportOptionSpec`, `ExportRequest`, `ExportResult`, `ExportWarning`, `ExportErrorCode` | exports, formes du standard urban-* |
 | types `UrbanDmnApi`, `UrbanDmnDelegates`, `AttachContext`, `HostObjectRef`, `HostObject`, `ObjectKey`, `AddReferencedNodeOptions`, `SetXmlOptions`, `UrbanDmnNodeStyle`, `UrbanDmnSummary`, `ReferenceEntry`, `SelectedElement`, `ViewDetail` | formes échangées |
 
 ## Attributs HTML
@@ -95,6 +98,8 @@ l'appelant avale l'exception.
 | `getSummary()` | `UrbanDmnSummary` — compteurs + références, pour les cartes de galerie | `aucun_modele` |
 | `openDecisionTable(nodeId?)` | `Promise<string>` — id de la décision ouverte (par défaut : la première, de préférence à table de décision) | `aucun_modele`, `aucune_decision`, `editeur_indisponible` |
 | `closeDecisionTable()` | `void` — retour au schéma ; sans effet si le schéma est affiché | — |
+| `getExportCapabilities()` | `Promise<ExportCapabilities>` — voir « Exports » | — |
+| `exportDiagram(requête)` | `Promise<ExportResult>` — voir « Exports » ; **rejette une `ExportError`** (codes du standard), et non une `UrbanDmnError` | `export_impossible` (par événement) |
 | `UrbanDmnElement.emptyXml({ name?, namespace? })` *(statique)* | `string` — un DMN minimal valide, prêt pour `setXml` | — |
 
 ## Événements
@@ -107,7 +112,7 @@ pas : écouter l'élément lui-même).
 | `urban-dmn-change` (`CHANGE_EVENT`) | — | après chaque modification du modèle, par l'utilisateur ou par une méthode ; **jamais** en lecture seule ni pour un changement de vue |
 | `urban-dmn-selection` (`SELECTION_EVENT`) | `{ selection: SelectedElement[] }` | la sélection du schéma change ; liste vide = désélection |
 | `urban-dmn-view` (`VIEW_EVENT`) | `{ vue: 'schema' }` ou `{ vue: 'table', decisionId }` | la vue affichée change, quelle qu'en soit l'origine (méthode ou geste dans l'éditeur) ; un seul événement par changement réel |
-| `urban-dmn-error` (`ERROR_EVENT`) | `{ code, message, operation }` | à chaque erreur (voir ci-dessous) |
+| `urban-dmn-error` (`ERROR_EVENT`) | `{ code, message, operation, exportCode? }` | à chaque erreur (voir ci-dessous) ; `exportCode` seulement pour `export_impossible` |
 
 ## Codes d'erreur
 
@@ -126,6 +131,42 @@ stable ; le message est indicatif.
 | `aucune_decision` | le modèle n'a aucune décision à ouvrir |
 | `editeur_indisponible` | l'éditeur embarqué n'est pas prêt à temps |
 | `erreur_interne` | un invariant interne est rompu : défaut du composant, à signaler |
+| `export_impossible` | `exportDiagram` a rejeté ; le code du standard (`EXPORT_FORMAT_UNKNOWN`…) est dans `exportCode` |
+
+## Exports
+
+Conformes au **standard d'export des composants `urban-*`** (docflow
+`globals`, « STANDARD — Export des composants web urban-* »,
+version **1**), qui fait foi pour les formes (`ExportCapabilities`,
+`ExportRequest`, `ExportResult`, `ExportError`) et les règles.
+
+| Format | Genre | Version | Sortie | Options |
+|---|---|---|---|---|
+| `svg` | `drd` (schéma des exigences) | `1.1` | texte, SVG autonome | `margin` (0–500, défaut 20), `background` (défaut `#ffffff`, `transparent` permis) |
+| `png` | `drd` | `1.2` | binaire (`Uint8Array`) | `margin`, `background`, `scale` (1–4, défaut 2) |
+| `dmn` | `decision` | `1.6` | texte, identique à `getXml()` | — |
+
+Portée `document`. Engagements :
+
+- l'export est dessiné **depuis le modèle** (bornes, points et
+  couleurs DMNDI ; style de trait local de `setNodeStyle` compris),
+  aux formes de l'éditeur ; il est **identique** sur un élément
+  visible, caché, `display:none`, hors écran ou **jamais attaché** ;
+- seul le **premier** DRD est dessiné (avertissement
+  `EXPORT_OTHER_DRDS_IGNORED`, compté en `skipped.drd`) ; un élément
+  sans forme dans le DRD est compté en `skipped`
+  (`EXPORT_NOT_IN_DIAGRAM`) ;
+- compteurs par catégorie : `element`, `relation`, `annotation` ;
+- modèle vide : fichier valide, compteurs à zéro, `EXPORT_EMPTY` ;
+  aucun modèle : `EXPORT_NO_DOCUMENT` ;
+- format, genre, version ou option inconnus : refusés avec le code du
+  standard, jamais remplacés par le défaut ;
+- aucun effet de bord (vue, sélection, modèle ; aucun
+  `urban-dmn-change`) ; deux appels identiques rendent le même
+  contenu.
+
+`getDiagramSvg()` reste la vignette produite par l'éditeur embarqué,
+distincte de l'export `svg`.
 
 ## Délégués (`delegates`)
 
