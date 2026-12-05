@@ -65,6 +65,8 @@ export interface DrdViewProps extends DrdEditHandlers {
   /** Changes on every `setXml`: the view is then framed on the drawing. */
   fitKey: number;
   onSelectionChange(ids: string[]): void;
+  /** Opens the decision table of a decision (offered on a selected decision). */
+  onOpenTable(id: string): void;
   apiRef: React.MutableRefObject<DrdViewApi | null>;
 }
 
@@ -233,7 +235,12 @@ function Palette({ onPlace }: { onPlace(kind: string): void }) {
  * have a size: an element hidden at `setXml` (a host tab shown later)
  * is framed when it gets a size, not left on the origin.
  */
-function FitOnOpen({ fitKey, hasNodes }: { fitKey: number; hasNodes: boolean }) {
+function FitOnOpen({ fitKey, probe }: {
+  fitKey: number;
+  /** A node of the new drawing and where it must be: the store is up to date when it is there. */
+  probe: { id: string; x: number; y: number } | null;
+}) {
+  const hasNodes = probe !== null;
   const flow = useReactFlow();
   const initialized = useNodesInitialized();
   const width = useStore((s) => s.width);
@@ -254,7 +261,14 @@ function FitOnOpen({ fitKey, hasNodes }: { fitKey: number; hasNodes: boolean }) 
     let frame = 0;
     let tries = 0;
     const attempt = () => {
-      if (flow.fitView(FIT_OPTIONS)) {
+      // un second setXml peut réutiliser des ids : React Flow garde
+      // alors les tailles mesurées, et fitView « réussit » sur les
+      // ANCIENNES positions si son magasin n'a pas encore les
+      // nouvelles — on attend de les y voir
+      const node = probe ? flow.getNode(probe.id) : undefined;
+      const fresh = node?.positionAbsolute
+        && node.positionAbsolute.x === probe?.x && node.positionAbsolute.y === probe?.y;
+      if (fresh && flow.fitView(FIT_OPTIONS)) {
         done.current = fitKey;
       } else if (++tries < 30) {
         frame = requestAnimationFrame(attempt);
@@ -262,7 +276,7 @@ function FitOnOpen({ fitKey, hasNodes }: { fitKey: number; hasNodes: boolean }) 
     };
     frame = requestAnimationFrame(attempt);
     return () => cancelAnimationFrame(frame);
-  }, [ fitKey, hasNodes, initialized, width, height, flow ]);
+  }, [ fitKey, hasNodes, probe, initialized, width, height, flow ]);
   return null;
 }
 
@@ -422,6 +436,9 @@ function Flow(props: DrdViewProps) {
     }
   }, [ boxes, onMove ]);
 
+  const probe = React.useMemo(() => data.nodes.length
+    ? { id: data.nodes[0].id, x: data.nodes[0].x, y: data.nodes[0].y } : null, [ data ]);
+
   const kinds = React.useMemo(() => new Map(data.nodes.map((n) => [ n.id, n.kind ])),
     [ data ]);
   const isValidConnection = React.useCallback((c: Connection) =>
@@ -456,6 +473,11 @@ function Flow(props: DrdViewProps) {
       onDelete([ ...selectedNodes ], [ ...selectedEdges ]);
     }
   }, [ onDelete, selectedNodes, selectedEdges ]);
+
+  // une seule décision sélectionnée : sa table s'ouvre d'une commande
+  // (le double-clic renomme, comme partout sur le schéma)
+  const openable = selectedNodes.size === 1 && selectedEdges.size === 0
+    && kinds.get([ ...selectedNodes ][0]) === 'decision' ? [ ...selectedNodes ][0] : null;
 
   const { onSelectionChange } = props;
   const knownIds = React.useMemo(() => new Set(data.nodes.map((n) => n.id)), [ data ]);
@@ -514,14 +536,22 @@ function Flow(props: DrdViewProps) {
         <Background variant={BackgroundVariant.Dots} gap={GRID} />
         <Controls />
         {!readOnly && <Palette onPlace={placeAtCenter} />}
-        {!readOnly && (selectedNodes.size > 0 || selectedEdges.size > 0) && (
+        {(openable || (!readOnly && (selectedNodes.size > 0 || selectedEdges.size > 0))) && (
           <Panel position="top-right" className="urban-dmn-commands">
-            <button type="button" onClick={deleteSelection} title="Supprimer (Suppr)">
-              Supprimer
-            </button>
+            {openable && (
+              <button type="button" className="urban-dmn-open-table"
+                onClick={() => props.onOpenTable(openable)}>
+                Ouvrir la table
+              </button>
+            )}
+            {!readOnly && (selectedNodes.size > 0 || selectedEdges.size > 0) && (
+              <button type="button" onClick={deleteSelection} title="Supprimer (Suppr)">
+                Supprimer
+              </button>
+            )}
           </Panel>
         )}
-        <FitOnOpen fitKey={props.fitKey} hasNodes={nodes.length > 0} />
+        <FitOnOpen fitKey={props.fitKey} probe={probe} />
         <ApiBridge apiRef={props.apiRef} />
         {nodes.length === 0 && (
           <Panel position="top-center" className="urban-dmn-empty">
@@ -545,7 +575,12 @@ export function DrdView(props: DrdViewProps) {
         * shadow root, où vit cette vue */}
       <svg className="urban-dmn-markers" aria-hidden="true"
         dangerouslySetInnerHTML={{ __html: MARKERS }} />
-      <ReactFlowProvider>
+      {/* une instance React Flow neuve par document (setXml) : React
+        * Flow oublie la mesure d'un nœud dont l'id revient d'un fichier
+        * à l'autre, sans la refaire si sa taille n'a pas changé — le
+        * cadrage attendait alors indéfiniment. Repartir de zéro remet
+        * aussi la sélection et l'édition en cours à vide. */}
+      <ReactFlowProvider key={props.fitKey}>
         <Flow {...props} />
       </ReactFlowProvider>
     </div>

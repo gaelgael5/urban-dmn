@@ -398,8 +398,65 @@ const THEME_CSS = reactFlowCss + `
 }
 
 .urban-dmn-table-view {
-  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 12px 16px;
+  gap: 12px;
 }
+
+.urban-dmn-table-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.urban-dmn-table-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.urban-dmn-table-scroll {
+  overflow: auto;
+  flex: 1;
+}
+
+.urban-dmn-table {
+  border-collapse: collapse;
+  font-size: 14px;
+  background: var(--urban-dmn-surface, #ffffff);
+}
+
+.urban-dmn-table th,
+.urban-dmn-table td {
+  border: 1px solid var(--urban-dmn-border, #d2d2d2);
+  padding: 6px 10px;
+  text-align: left;
+  vertical-align: top;
+  white-space: pre-wrap;
+  min-width: 80px;
+}
+
+.urban-dmn-table thead th {
+  font-weight: 600;
+}
+
+.urban-dmn-table .urban-dmn-col-input { background: #eef4fb; }
+.urban-dmn-table .urban-dmn-col-output { background: #f0f7ee; }
+.urban-dmn-table .urban-dmn-col-annotation { background: #f6f6f6; }
+.urban-dmn-table .urban-dmn-allowed td { font-size: 12px; color: #6a6e73; }
+
+.urban-dmn-table .urban-dmn-hit-policy,
+.urban-dmn-table .urban-dmn-rule-number {
+  min-width: 32px;
+  text-align: center;
+  color: var(--urban-dmn-text, #151515);
+  background: var(--urban-dmn-background, #ffffff);
+}
+
+.urban-dmn-no-table p { margin: 0 0 12px; }
 
 .urban-dmn-table-view button {
   font: inherit;

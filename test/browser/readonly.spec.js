@@ -105,12 +105,14 @@ describe('lecture seule', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  // la table de décision maison arrive avec le ticket 90b9d233 (epic
-  // 3cc68e1a) : test à réactiver et à adapter avec elle
-  it.skip('la table s’ouvre et se referme, sans édition possible', async () => {
+  it('la table s’ouvre et se referme, sans édition possible', async () => {
     await element.openDecisionTable();
     await until(() =>
       element.shadowRoot.textContent.includes('Partenaire'));
+    // ni cellule éditable, ni commande de table
+    expect(element.shadowRoot.querySelector(
+      '.urban-dmn-table [contenteditable="true"], .urban-dmn-table textarea, .urban-dmn-table input'))
+      .toBeNull();
 
     element.closeDecisionTable();
     await until(() =>

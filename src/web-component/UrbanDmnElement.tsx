@@ -40,6 +40,8 @@ import {
   addNode, connect, deleteItems, materialize, renameElement, setNodeBounds
 } from '../drd/mutations.ts';
 import { nodeSizeOf, readDiagram } from '../drd/diagram.ts';
+import { TableView } from '../table/TableView.tsx';
+import { createTable } from '../table/table.ts';
 import type { Box } from '../drd/shapes.ts';
 import { renderDrdSvg } from '../export/drd-svg.ts';
 import {
@@ -104,8 +106,11 @@ function View(props: {
   fitKey: number;
   onSelectionChange: (ids: string[]) => void;
   viewApi: React.MutableRefObject<DrdViewApi | null>;
-  openedDecision: { id: string; nom: string } | null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  openedDecision: any | null;
   onCloseTable: () => void;
+  onOpenTable: (id: string) => void;
+  onCreateTable: () => void;
   edit: DrdEditHandlers;
 }) {
   const { state } = props;
@@ -141,19 +146,17 @@ function View(props: {
           onSelectionChange={props.onSelectionChange}
           apiRef={props.viewApi}
           readOnly={props.readOnly}
+          onOpenTable={props.onOpenTable}
           {...props.edit}
         />
       </div>
       {props.openedDecision !== null && (
-        // provisoire : la table de décision maison arrive avec son
-        // ticket (90b9d233) ; d'ici là, la vue « table » existe pour
-        // que la navigation et ses événements restent ceux du contrat
-        <div className="urban-dmn-table-view">
-          <button type="button" onClick={props.onCloseTable}>
-            ← Retour au schéma
-          </button>
-          <h2>{props.openedDecision.nom}</h2>
-        </div>
+        <TableView
+          decision={props.openedDecision}
+          readOnly={props.readOnly}
+          onClose={props.onCloseTable}
+          onCreateTable={props.onCreateTable}
+        />
       )}
       {props.attachLabel !== null && props.openedDecision === null && (
         <div className="urban-dmn-attach-bar">
@@ -803,6 +806,13 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     }
     this.#setOpenedNode(id);
     this.#render();
+    // la promesse se résout table AFFICHÉE : le rendu de React est
+    // asynchrone, et l'hôte qui enchaîne sur la table doit l'y trouver
+    // (élément non attaché : rien ne s'affichera, on n'attend pas)
+    for (let frame = 0; frame < 60 && this.isConnected
+      && !this.#shadow.querySelector('.urban-dmn-table-view'); frame += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 16));
+    }
     return id;
   }
 
@@ -884,6 +894,20 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
 
   #onCloseTable = (): void => this.closeDecisionTable();
 
+  #onOpenTable = (id: string): void => {
+    void this.openDecisionTable(id).catch(() => {
+      // l'erreur a déjà été émise (urban-dmn-error) par openDecisionTable
+    });
+  };
+
+  /** « Créer une table » sur la décision ouverte qui n'en a pas. */
+  #onCreateTable = (): void => {
+    const id = this.#openedNodeId;
+    if (id !== undefined) {
+      this.#gesture((definitions) => createTable(definitions, id));
+    }
+  };
+
   // ── gestes du schéma : chacun = une écriture du modèle, un
   // urban-dmn-change (jamais en lecture seule, où la vue ne les offre
   // d'ailleurs pas)
@@ -908,6 +932,11 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       return false;
     }
     this.#state = { ...this.#state, model };
+    if (this.#openedNodeId !== undefined && !(model.definitions.drgElement ?? [])
+      .some((e) => e['@_id'] === this.#openedNodeId)) {
+      // la décision dont la table était ouverte n'existe plus
+      this.#setOpenedNode(undefined);
+    }
     this.#render();
     this.dispatchEvent(new CustomEvent(CHANGE_EVENT));
     return true;
@@ -997,11 +1026,10 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
         fitKey={this.#fitKey}
         onSelectionChange={this.#onSelectionChange}
         viewApi={this.#viewApi}
-        openedDecision={opened ? {
-          id: String(opened['@_id']),
-          nom: String(('@_name' in opened ? opened['@_name'] : '') ?? '')
-        } : null}
+        openedDecision={opened ?? null}
         onCloseTable={this.#onCloseTable}
+        onOpenTable={this.#onOpenTable}
+        onCreateTable={this.#onCreateTable}
         edit={this.#edit}
       />
     );
