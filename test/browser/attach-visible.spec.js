@@ -50,13 +50,16 @@ async function monter({ width, height, hidePropertiesPanel = false }) {
     '.react-flow__node[data-id="_client"]'));
   // le cadrage d'ouverture déplace la vue : cliquer avant qu'elle soit
   // stable ferait tomber le clic à côté du nœud (sous charge)
+  // stable = inchangée sur une seconde entière (4 lectures) : deux
+  // lectures égales peuvent précéder le début du cadrage, sous charge
   let previous = '';
+  let same = 0;
   await until(() => {
     const current = element.shadowRoot.querySelector('.react-flow__viewport')
       ?.style.transform ?? '';
-    const stable = current !== '' && current === previous;
+    same = current !== '' && current === previous ? same + 1 : 0;
     previous = current;
-    return stable;
+    return same >= 4;
   }, { step: 250 });
 }
 

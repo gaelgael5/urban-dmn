@@ -96,3 +96,16 @@ describe('enregistrement outillé', () => {
     await expect(element.getDiagramSvg()).rejects.toThrow(/model/i);
   });
 });
+
+describe('vignette sans affichage (éditeur maison)', () => {
+  it('test_getdiagramsvg_sur_un_element_jamais_attache', async () => {
+    const seul = document.createElement('urban-dmn');
+    seul.setXml(remise);
+    const svg = await seul.getDiagramSvg();
+    const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    expect(doc.querySelector('parsererror')).toBeNull();
+    expect(doc.documentElement.localName).toBe('svg');
+    expect(svg).toContain('Remise accordée');
+    expect(svg).toContain('urban-dmn-closed-arrow');
+  });
+});

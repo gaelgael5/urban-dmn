@@ -219,10 +219,14 @@ function Palette({ onPlace }: { onPlace(kind: string): void }) {
             e.dataTransfer.effectAllowed = 'copy';
           }}
           onClick={() => onPlace(kind)}>
-          <svg width="28" height="20" aria-hidden="true" dangerouslySetInnerHTML={{
-            __html: nodeShape(kind, { x: 2, y: 2, width: 24, height: 16 },
-              'fill="#ffffff"', 'stroke="#151515"', undefined)
-          }} />
+          {/* dessinée à la taille d'un vrai nœud puis réduite : les
+            * biseaux et ondulations des formes sont en valeurs absolues,
+            * illisibles dessinés directement en 28 × 20 */}
+          <svg width="30" height="20" viewBox="0 0 168 112" aria-hidden="true"
+            dangerouslySetInnerHTML={{
+              __html: nodeShape(kind, { x: 4, y: 4, width: 160, height: 104 },
+                'fill="#ffffff"', 'stroke="#151515"', undefined)
+            }} />
         </button>
       ))}
     </Panel>

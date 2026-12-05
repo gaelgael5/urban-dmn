@@ -352,6 +352,11 @@ const THEME_CSS = reactFlowCss + `
   cursor: grab;
 }
 
+/* l'icône est un nœud réduit 5 fois : trait épaissi d'autant */
+.urban-dmn-palette-item svg * {
+  stroke-width: 8;
+}
+
 .urban-dmn-palette-item:hover {
   border-color: var(--urban-dmn-accent, #0066cc);
 }
