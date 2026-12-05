@@ -38,11 +38,11 @@ async function monter(xml, premierNoeud) {
   document.body.appendChild(element);
   element.setXml(xml);
   await until(() => element.shadowRoot.querySelector(
-    `.react-flow__node[data-id="#${ premierNoeud }"]`));
+    `.react-flow__node[data-id="${ premierNoeud }"]`));
 }
 
 function selectionner(id) {
-  const node = element.shadowRoot.querySelector(`.react-flow__node[data-id="#${ id }"]`);
+  const node = element.shadowRoot.querySelector(`.react-flow__node[data-id="${ id }"]`);
   const box = node.getBoundingClientRect();
   const options = { bubbles: true, composed: true, view: window, button: 0,
     clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 };

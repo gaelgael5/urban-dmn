@@ -65,7 +65,7 @@ async function rejectionOf(promise) {
 async function openRemise() {
   element.setXml(remise);
   await until(() =>
-    element.shadowRoot.querySelector('.react-flow__node[data-id="#_remise"]'));
+    element.shadowRoot.querySelector('.react-flow__node[data-id="_remise"]'));
 }
 
 describe('erreurs typées', () => {

@@ -49,7 +49,7 @@ beforeEach(async () => {
   element.setXml(remise);
   await until(() =>
     element.shadowRoot.querySelector(
-      '.react-flow__node[data-id="#_remise"]'));
+      '.react-flow__node[data-id="_remise"]'));
   await wait(600);
 });
 
@@ -59,7 +59,7 @@ afterEach(() => {
 
 const nodeOf = (id) =>
   element.shadowRoot.querySelector(
-    '.react-flow__node[data-id="#' + id + '"]');
+    '.react-flow__node[data-id="' + id + '"]');
 
 describe('lecture seule', () => {
   it('le schéma s’affiche, glisser un nœud ne le déplace pas', async () => {
@@ -105,7 +105,9 @@ describe('lecture seule', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('la table s’ouvre et se referme, sans édition possible', async () => {
+  // la table de décision maison arrive avec le ticket 90b9d233 (epic
+  // 3cc68e1a) : test à réactiver et à adapter avec elle
+  it.skip('la table s’ouvre et se referme, sans édition possible', async () => {
     await element.openDecisionTable();
     await until(() =>
       element.shadowRoot.textContent.includes('Partenaire'));

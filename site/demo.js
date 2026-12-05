@@ -305,13 +305,6 @@ export function wire(mod, { fixturesBase = './' } = {}) {
 
   /* ---- lecture seule ---- */
 
-  // l'hôte porte la modélisation des données (Ossie-studio : ses
-  // datasets) : l'onglet « Data types » de l'éditeur peut disparaître
-  document.getElementById('masquer-types').addEventListener('change', (event) => {
-    principal.hideDataTypes = event.target.checked;
-    secondaire.hideDataTypes = event.target.checked;
-  });
-
   const basculeLectureSeule =
     document.getElementById('bascule-lecture-seule');
   basculeLectureSeule.addEventListener('click', () => {

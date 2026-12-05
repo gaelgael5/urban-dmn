@@ -9,9 +9,9 @@
  * tokens on `:root`, which never matches inside a shadow tree.
  */
 
-import {
-  DATA_TYPES_TAB_SELECTOR, PORTAL_ROOT_CLASSES, PROPERTIES_PANEL_SELECTORS
-} from './kie-coupling.ts';
+import reactFlowCss from 'reactflow/dist/style.css?inline';
+
+import { PORTAL_ROOT_CLASSES } from './kie-coupling.ts';
 
 /** Rewrites document-level selectors to shadow-level ones. */
 export function scopeToShadow(css: string): string {
@@ -198,94 +198,128 @@ export function provideEditorCss(css: string): void {
 }
 
 /**
- * Theme and layout of the component itself. Adopted AFTER the
- * editor's sheet so its `:host` declarations win the cascade: the
- * PatternFly tokens are re-declared from the `--urban-dmn-*`
- * variables, with PatternFly 5's stock values as fallbacks — so
- * without any variable set, the editor keeps its default KIE look.
+ * Theme and layout of the component itself, React Flow's own sheet
+ * included (inlined: nothing to fetch, nothing outside the shadow
+ * root). Every color and font goes through the `--urban-dmn-*`
+ * variables, with neutral fallbacks.
  */
-const THEME_CSS = `
+const THEME_CSS = reactFlowCss + `
 :host {
   display: block;
   height: 100%;
   min-height: 400px;
   position: relative;
-
-  --pf-v5-global--FontFamily--text:
-    var(--urban-dmn-font-family,
-      "RedHatText", "Overpass", overpass, helvetica, arial, sans-serif);
-  --pf-v5-global--FontFamily--heading:
-    var(--urban-dmn-font-family,
-      "RedHatDisplay", "Overpass", overpass, helvetica, arial, sans-serif);
-  --pf-v5-global--FontFamily--monospace:
-    var(--urban-dmn-font-family-mono,
-      "Liberation Mono", consolas, "SFMono-Regular", menlo, monaco,
-      "Courier New", monospace);
-  --pf-v5-global--primary-color--100: var(--urban-dmn-accent, #0066cc);
-  --pf-v5-global--primary-color--200: var(--urban-dmn-accent, #004080);
-  --pf-v5-global--active-color--100: var(--urban-dmn-accent, #0066cc);
-  --pf-v5-global--link--Color: var(--urban-dmn-accent, #0066cc);
-  --pf-v5-global--link--Color--hover: var(--urban-dmn-accent, #004080);
-  --pf-v5-global--BackgroundColor--100: var(--urban-dmn-surface, #ffffff);
-  --pf-v5-global--BackgroundColor--200: var(--urban-dmn-background, #f0f0f0);
-  --pf-v5-global--Color--100: var(--urban-dmn-text, #151515);
-  --pf-v5-global--BorderColor--100: var(--urban-dmn-border, #d2d2d2);
-
-  font-family: var(--pf-v5-global--FontFamily--text);
-  color: var(--pf-v5-global--Color--100);
-  background: var(--urban-dmn-background, #ffffff);
-}
-
-/* The DRD surface. */
-.urban-dmn-container,
-.urban-dmn-container .react-flow,
-.urban-dmn-container .react-flow__pane {
+  font-family: var(--urban-dmn-font-family, Arial, Helvetica, sans-serif);
+  color: var(--urban-dmn-text, #151515);
   background: var(--urban-dmn-background, #ffffff);
 }
 
 .urban-dmn-container {
   width: 100%;
   height: 100%;
+  background: var(--urban-dmn-background, #ffffff);
   /* re-set inherited properties: the host page's own rules (even
    * \`* { ... !important }\`) apply to the <urban-dmn> element and
    * would otherwise inherit into the shadow tree */
-  font-family: var(--pf-v5-global--FontFamily--text);
-  color: var(--pf-v5-global--Color--100);
+  font-family: var(--urban-dmn-font-family, Arial, Helvetica, sans-serif);
+  color: var(--urban-dmn-text, #151515);
   font-size: 16px;
   line-height: 1.5;
 }
 
-/* L'hôte gère sa propre property grid : sur demande, le panneau de
- * propriétés interne de l'éditeur disparaît (bouton et tiroir). */
-${ PROPERTIES_PANEL_SELECTORS
-    .map((selector) => '.urban-dmn-no-properties ' + selector)
-    .join(',\n') } {
-  display: none;
-}
-
-/* L'hôte porte la modélisation des données (Ossie-studio : ses
- * datasets) : sur demande, l'onglet « Data types » disparaît. Les
- * types du modèle restent intacts et utilisables. display: none le
- * retire aussi de l'ordre de tabulation (pas atteignable au clavier). */
-.urban-dmn-no-data-types ${ DATA_TYPES_TAB_SELECTOR } {
-  display: none;
-}
-
-/* Couche de l'éditeur KIE : un contexte d'empilement à z-index 0,
- * pour que rien de ce que KIE empile (tiroir PatternFly à 100…) ne
- * recouvre les commandes du composant, posées au-dessus. */
-.urban-dmn-editor-layer {
+.urban-dmn-editor-layer,
+.urban-dmn-drd {
   position: relative;
   z-index: 0;
   width: 100%;
   height: 100%;
 }
 
+.urban-dmn-editor-layer[hidden] { display: none; }
+
+/* The DRD surface. */
+.urban-dmn-drd .react-flow,
+.urban-dmn-drd .react-flow__pane {
+  background: var(--urban-dmn-background, #ffffff);
+}
+
+.urban-dmn-markers {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* Nodes are drawn by their SVG; React Flow's default node frame is
+ * not wanted. */
+.urban-dmn-drd .react-flow__node-dmn {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.urban-dmn-drd .react-flow__node-dmn.selected .urban-dmn-node-svg {
+  outline: 2px solid var(--urban-dmn-accent, #0066cc);
+  outline-offset: 3px;
+}
+
+/* React Flow needs handles to draw an edge; ours follow the DMNDI
+ * waypoints, so the handles stay invisible. */
+.urban-dmn-drd .urban-dmn-handle {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.urban-dmn-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.urban-dmn-controls button {
+  width: 28px;
+  height: 28px;
+  font: 16px/1 var(--urban-dmn-font-family, Arial, Helvetica, sans-serif);
+  border: 1px solid var(--urban-dmn-border, #d2d2d2);
+  border-radius: 4px;
+  background: var(--urban-dmn-surface, #ffffff);
+  color: var(--urban-dmn-text, #151515);
+  cursor: pointer;
+}
+
+.urban-dmn-controls button:hover {
+  border-color: var(--urban-dmn-accent, #0066cc);
+}
+
+.urban-dmn-empty,
+.urban-dmn-generated {
+  font-size: 13px;
+  color: var(--urban-dmn-text, #6a6e73);
+  background: var(--urban-dmn-surface, #ffffff);
+  border: 1px solid var(--urban-dmn-border, #d2d2d2);
+  border-radius: 4px;
+  padding: 4px 10px;
+}
+
+.urban-dmn-table-view {
+  padding: 1rem;
+}
+
+.urban-dmn-table-view button {
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 10px;
+  border: 1px solid var(--urban-dmn-border, #d2d2d2);
+  border-radius: 4px;
+  background: var(--urban-dmn-surface, #ffffff);
+  color: var(--urban-dmn-text, #151515);
+  cursor: pointer;
+}
+
 /* La commande « Rattacher » (délégué attach de l'hôte) : visible
- * dès qu'une Input Data ou une Knowledge Source est sélectionnée,
- * sans menu caché, insensible au pan/zoom du schéma. Au-dessus de
- * la couche de l'éditeur (z-index 1 > 0), quelle que soit la façon
- * dont KIE empile ses propres éléments. */
+ * dès qu'un élément rattachable est sélectionné, sans menu caché,
+ * insensible au pan/zoom du schéma, au-dessus de la couche du
+ * schéma (z-index 1 > 0). */
 .urban-dmn-attach-bar {
   position: absolute;
   left: 12px;
@@ -294,7 +328,7 @@ ${ PROPERTIES_PANEL_SELECTORS
 }
 
 .urban-dmn-attach-bar button {
-  font: 13px/1.4 var(--pf-v5-global--FontFamily--text);
+  font: 13px/1.4 var(--urban-dmn-font-family, Arial, Helvetica, sans-serif);
   padding: 6px 12px;
   border: 1px solid var(--urban-dmn-accent, #0066cc);
   border-radius: 4px;

@@ -107,35 +107,6 @@ describe('style isolation', () => {
       .toBe(headBefore);
   });
 
-  it('floating panels portaled to document.body stay styled', async () => {
-    await openEditor();
-
-    const overlaysButton = [
-      ...element.shadowRoot.querySelectorAll('button')
-    ].find((b) =>
-      (b.getAttribute('title') ?? '').toLowerCase().includes('overlays'));
-    expect(overlaysButton).toBeDefined();
-    overlaysButton.click();
-
-    // the popover lands OUTSIDE the shadow root, in document.body…
-    const popover = await until(() =>
-      document.body.querySelector('.pf-v5-c-popover'));
-    expect(element.shadowRoot.contains(popover)).toBe(false);
-
-    // …but the document-level portal sheet styles it
-    const content = popover.querySelector('.pf-v5-c-popover__content');
-    const style = getComputedStyle(content);
-    expect(style.backgroundColor).toBe('rgb(255, 255, 255)');
-    expect(style.fontFamily).toContain('RedHatText');
-
-    // and it is positioned over the viewport, not at 0,0
-    const box = popover.getBoundingClientRect();
-    expect(box.width).toBeGreaterThan(50);
-    expect(box.height).toBeGreaterThan(50);
-
-    // the host paragraph is still untouched by the portal sheet
-    expect(getComputedStyle(paragraph).color).toBe('rgb(255, 0, 0)');
-  });
 });
 
 describe('theming by CSS variables', () => {
@@ -167,20 +138,4 @@ describe('theming by CSS variables', () => {
       .toBe('rgb(255, 255, 255)');
   });
 
-  it('themes the portaled floating panels too', async () => {
-    await openEditor();
-    applyTheme(element, OSSIE_THEME);
-
-    const overlaysButton = [
-      ...element.shadowRoot.querySelectorAll('button')
-    ].find((b) =>
-      (b.getAttribute('title') ?? '').toLowerCase().includes('overlays'));
-    overlaysButton.click();
-    const popover = await until(() =>
-      document.body.querySelector('.pf-v5-c-popover'));
-
-    const content = popover.querySelector('.pf-v5-c-popover__content');
-    expect(getComputedStyle(content).fontFamily)
-      .toContain('IBM Plex Sans');
-  });
 });

@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import '../../src/index.ts';
 import xml from '../fixtures/properties.dmn?raw';
+import remise from '../../site/public/remise-accordee.dmn?raw';
 
 async function until(condition, { timeout = 15000, step = 100 } = {}) {
   const start = Date.now();
@@ -40,7 +41,7 @@ async function monter({ readOnly = false } = {}) {
   document.body.appendChild(element);
   element.setXml(xml);
   await until(() => element.shadowRoot.querySelector(
-    '.react-flow__node[data-id="#_remise"]'));
+    '.react-flow__node[data-id="_remise"]'));
   changes = 0;
   element.addEventListener('urban-dmn-change', () => changes++);
 }
@@ -116,13 +117,25 @@ describe('écrire les propriétés', () => {
     expect(changes).toBe(1);
     expect(byId('_remise').getAttribute('name')).toBe('Éligibilité');
     await until(() => element.shadowRoot.querySelector(
-      '.react-flow__node[data-id="#_remise"]')?.textContent.includes('Éligibilité'));
+      '.react-flow__node[data-id="_remise"]')?.textContent.includes('Éligibilité'));
   });
 
-  it('test_renommer_une_input_data_met_a_jour_les_expressions', async () => {
+  it('test_renommer_une_input_data_ne_reecrit_pas_le_texte_libre', async () => {
+    // depuis l'éditeur maison, les expressions sont du texte libre qui
+    // décrit (rien n'est exécuté) : on ne les réécrit pas
     await monter();
     element.setElementProperties('_montant', { nom: 'Total' });
-    expect(byId('_remise-expr').textContent.trim()).toBe('Total * 0.1');
+    expect(byId('_remise-expr').textContent.trim()).toBe('Montant * 0.1');
+  });
+
+  it('test_renommer_une_input_data_renomme_les_colonnes_qui_la_designent', async () => {
+    element = document.createElement('urban-dmn');
+    document.body.appendChild(element);
+    element.setXml(remise);
+    element.setElementProperties('_montant', { nom: 'Total de la commande' });
+    // la colonne dont l'expression d'entrée EST l'ancien nom suit
+    expect(byId('_remise-in-montant-expr').textContent.trim()).toBe('Total de la commande');
+    expect(byId('_remise-in-categorie-expr').textContent.trim()).toBe('Catégorie client');
   });
 
   it('test_ecriture_partielle_ne_touche_que_la_propriete_nommee', async () => {

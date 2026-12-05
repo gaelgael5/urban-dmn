@@ -101,10 +101,7 @@ export const PORTAL_ROOT_CLASSES = [
  * the component uses.
  */
 export const KIE_DEEP_IMPORTS = {
-  '@kie-tools/dmn-editor/dist/DmnEditor': [ 'DmnEditor' ],
-  '@kie-tools/dmn-editor/dist/mutations/addStandaloneNode':
-    [ 'addStandaloneNode' ],
-  '@kie-tools/dmn-editor/dist/diagram/nodes/NodeTypes': [ 'NODE_TYPES' ],
-  '@kie-tools/dmn-editor/dist/mutations/renameNode': [ 'renameDrgElement' ],
+  // le marshaller seul (lecture / écriture du XML) : l'éditeur KIE
+  // n'est plus importé depuis l'éditeur maison (epic 3cc68e1a)
   '@kie-tools/dmn-marshaller/dist/normalization/normalize': [ 'normalize' ]
 } as const;

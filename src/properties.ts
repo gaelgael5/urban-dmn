@@ -13,7 +13,7 @@
  * refused write never touches the model.
  */
 
-import { renameDrgElement } from '@kie-tools/dmn-editor/dist/mutations/renameNode';
+import { renameElement } from './drd/mutations.ts';
 
 import type {
   ElementProperties,
@@ -200,21 +200,14 @@ function newId(): string {
 /** Applies changes computed by `diffElement` (on a clone of the model). */
 export function applyElement(definitions: any, elementId: string,
   changes: Array<[ElementPropertyName, string]>): void {
-  const { pool, index, element } = locate(definitions, elementId);
+  const { pool, element } = locate(definitions, elementId);
   for (const [ field, value ] of changes) {
     switch (field) {
     case 'nom':
       if (pool === 'drgElement') {
-        // la mutation du renommage À LA MAIN de KIE : variable,
-        // libellé de l'expression, et les expressions FEEL qui citent
-        // l'élément — sinon un renommage par l'hôte les casserait
-        renameDrgElement({
-          definitions,
-          newName: value,
-          index,
-          externalDmnModelsByNamespaceMap: new Map(),
-          shouldRenameReferencedExpressions: true
-        });
+        // le renommage de l'éditeur : variable, libellé de l'expression,
+        // colonnes de table qui désignent l'élément par son nom
+        renameElement(definitions, elementId, value);
       } else {
         element['@_name'] = value;
       }

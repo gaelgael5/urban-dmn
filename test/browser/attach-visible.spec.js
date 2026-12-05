@@ -48,13 +48,13 @@ async function monter({ width, height, hidePropertiesPanel = false }) {
   document.body.appendChild(element);
   element.setXml(remise);
   await until(() => element.shadowRoot.querySelector(
-    '.react-flow__node[data-id="#_client"]'));
+    '.react-flow__node[data-id="_client"]'));
   await wait(400);
 }
 
 async function selectionnerALaSouris(nodeId) {
   const node = element.shadowRoot.querySelector(
-    '.react-flow__node[data-id="#' + nodeId + '"]');
+    '.react-flow__node[data-id="' + nodeId + '"]');
   await userEvent.click(node);
   await until(() => element.selection.some((s) => s.elementId === nodeId));
 }

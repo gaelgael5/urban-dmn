@@ -96,7 +96,9 @@ describe('<urban-dmn>', () => {
     await until(() => element.shadowRoot.textContent.includes('Loan approval'));
   });
 
-  it('fires a change event when the model is edited', async () => {
+  // l'édition à la souris arrive avec le ticket 7709ca24 « Éditer le
+  // schéma » (epic 3cc68e1a) : test à réactiver et à adapter avec lui
+  it.skip('fires a change event when the model is edited', async () => {
     element.setXml(loanApproval);
     await until(() => element.shadowRoot.textContent.includes('Loan approval'));
 

@@ -85,7 +85,7 @@ function visibles() {
       return r.width > 0 && r.left >= pane.left - 1 && r.right <= pane.right + 1
         && r.top >= pane.top - 1 && r.bottom <= pane.bottom + 1;
     })
-    .map((n) => n.getAttribute('data-id').slice(1))
+    .map((n) => n.getAttribute('data-id'))
     .sort();
 }
 
@@ -156,7 +156,8 @@ describe('cadrage à l’ouverture', () => {
     element.addEventListener('urban-dmn-error', (e) => erreurs.push(e.detail));
     await ouvrir(VIDE);
     expect(erreurs).toEqual([]);
-    expect(transform()).toEqual([ 100, 100, 1 ]);
+    // la vue par défaut de React Flow : origine, 100 %
+    expect(transform()).toEqual([ 0, 0, 1 ]);
   });
 
   it('test_fichier_invalide_erreur_inchangee_aucun_cadrage', async () => {

@@ -44,13 +44,13 @@ afterEach(() => {
 async function ouvrir(xml, nodeId) {
   element.setXml(xml);
   await until(() => element.shadowRoot.querySelector(
-    '.react-flow__node[data-id="#' + nodeId + '"]'));
+    '.react-flow__node[data-id="' + nodeId + '"]'));
   await wait(400);
 }
 
 function selectionner(nodeId) {
   const node = element.shadowRoot.querySelector(
-    '.react-flow__node[data-id="#' + nodeId + '"]');
+    '.react-flow__node[data-id="' + nodeId + '"]');
   const box = node.getBoundingClientRect();
   const options = {
     bubbles: true, view: window, button: 0,

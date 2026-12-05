@@ -66,7 +66,7 @@ async function attached(mode, xml = reference) {
   el.setXml(xml);
   if (mode === 'visible') {
     await until(() => el.shadowRoot.querySelector(
-      '.react-flow__node[data-id="#_eligible"]'));
+      '.react-flow__node[data-id="_eligible"]'));
   }
   return el;
 }
@@ -172,7 +172,7 @@ describe('export SVG du DRD', () => {
       return { x: Number(shape.getAttribute('x')), y: Number(shape.getAttribute('y')) };
     };
     const screenBox = (id) => el.shadowRoot.querySelector(
-      `.react-flow__node[data-id="#${ id }"]`).getBoundingClientRect();
+      `.react-flow__node[data-id="${ id }"]`).getBoundingClientRect();
     const a = screenBox('_eligible');
     const b = screenBox('_risque');
     const c = screenBox('_montant');

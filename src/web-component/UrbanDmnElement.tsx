@@ -1,9 +1,6 @@
 import * as React from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import {
-  DmnEditor, type DmnEditorRef
-} from '@kie-tools/dmn-editor/dist/DmnEditor';
-import {
   getMarshaller,
   type DmnLatestModel,
   type DmnMarshaller
@@ -11,12 +8,6 @@ import {
 import {
   normalize, type Normalized
 } from '@kie-tools/dmn-marshaller/dist/normalization/normalize';
-import {
-  addStandaloneNode
-} from '@kie-tools/dmn-editor/dist/mutations/addStandaloneNode';
-import {
-  NODE_TYPES
-} from '@kie-tools/dmn-editor/dist/diagram/nodes/NodeTypes';
 import {
   CHANGE_EVENT,
   SELECTION_EVENT,
@@ -44,12 +35,9 @@ import {
   type ErrorDetail,
   type UrbanDmnErrorCode
 } from '../errors.ts';
-import {
-  BACK_TO_DIAGRAM_SELECTOR, CURRENT_TAB_CLASS, DATA_TYPES_TAB_SELECTOR,
-  EDITOR_TAB_SELECTOR, FIT_VIEW_SELECTOR, NODE_SELECTOR,
-  PANE_SELECTOR, SELECTED_NODE_SELECTOR, SHADOW_MENU_SELECTOR,
-  VIEWPORT_SELECTOR, VIEWPORT_TRANSFORM
-} from './kie-coupling.ts';
+import { DrdView, type DrdViewApi } from '../drd/DrdView.tsx';
+import { addNode } from '../drd/mutations.ts';
+import { renderDrdSvg } from '../export/drd-svg.ts';
 import {
   listReferences, referenceOf, refreshNames, setReferenceOn
 } from '../references.ts';
@@ -58,7 +46,7 @@ import {
   PropertyError, readElement, readModel
 } from '../properties.ts';
 import {
-  dmndiStyleOf, setDmndiStyleOn, shapeOf, strokeStylesCss
+  dmndiStyleOf, setDmndiStyleOn, shapeOf
 } from '../node-style.ts';
 import { componentStyleSheet, editorStyleSheet } from './styles.ts';
 import {
@@ -73,8 +61,8 @@ import {
 
 /**
  * La nature rattachable (vocabulaire du contrat) d'une nature DMN,
- * ou null. `bkm` est le nom court du contrat, comme dans la palette
- * de KIE (NODE_TYPES.bkm) ; le fichier dit `businessKnowledgeModel`.
+ * ou null. `bkm` est le nom court du contrat ; le fichier dit
+ * `businessKnowledgeModel`.
  */
 function referencedKindOf(nature: string): ReferencedKind | null {
   switch (nature) {
@@ -85,6 +73,14 @@ function referencedKindOf(nature: string): ReferencedKind | null {
   default: return null;
   }
 }
+
+/** La nature DMN créée pour chaque `kind` du contrat. */
+const NATURE_OF_KIND: Record<ReferencedKind, string> = {
+  inputData: 'inputData',
+  knowledgeSource: 'knowledgeSource',
+  decision: 'decision',
+  bkm: 'businessKnowledgeModel'
+};
 
 type State =
   | { kind: 'empty' }
@@ -100,26 +96,20 @@ function View(props: {
   readOnly: boolean;
   attachLabel: string | null;
   onAttach: () => void;
-  onModelChange: (model: Normalized<DmnLatestModel>) => void;
-  editorRef: React.Ref<DmnEditorRef>;
-  onOpenedNodeChange: (nodeId: string | undefined) => void;
-  onModelCommitted: (model: Normalized<DmnLatestModel> | null) => void;
+  strokeStyles: ReadonlyMap<string, 'dashed' | 'dotted'>;
+  fitKey: number;
+  onSelectionChange: (ids: string[]) => void;
+  viewApi: React.MutableRefObject<DrdViewApi | null>;
+  openedDecision: { id: string; nom: string } | null;
+  onCloseTable: () => void;
 }) {
   const { state } = props;
-  const committed = state.kind === 'open' ? state.model : null;
-  const { onModelCommitted } = props;
-  // effet du PARENT : React le joue après ceux de DmnEditor, dont
-  // celui qui recopie la prop `model` dans le magasin de KIE — à ce
-  // moment, KIE connaît ce modèle
-  React.useEffect(() => {
-    onModelCommitted(committed);
-  }, [ committed, onModelCommitted ]);
 
   if (state.kind === 'empty') {
     return (
       <div className="urban-dmn-message">
-        No DMN file loaded. Call <code>setXml(xml)</code> on the
-        <code>&lt;urban-dmn&gt;</code> element.
+        Aucun fichier DMN ouvert. Appeler <code>setXml(xml)</code> sur
+        l'élément <code>&lt;urban-dmn&gt;</code>.
       </div>
     );
   }
@@ -127,7 +117,7 @@ function View(props: {
   if (state.kind === 'error') {
     return (
       <div className="urban-dmn-error" role="alert">
-        <strong>This DMN file could not be opened.</strong>
+        <strong>Ce fichier DMN ne peut pas être ouvert.</strong>
         <div>{state.message}</div>
       </div>
     );
@@ -135,22 +125,30 @@ function View(props: {
 
   return (
     <>
-      {/* l'éditeur KIE vit dans sa propre couche d'empilement : ses
-        * z-index internes (le tiroir PatternFly est à 100) ne peuvent
-        * plus passer au-dessus des commandes du composant. Surenchérir
-        * sur leurs valeurs recasserait à la prochaine version de KIE. */}
-      <div className="urban-dmn-editor-layer">
-        <DmnEditor
-          ref={props.editorRef}
-          model={state.model}
-          originalVersion={state.marshaller.originalVersion}
-          onModelChange={props.onModelChange}
-          onOpenedBoxedExpressionEditorNodeChange={props.onOpenedNodeChange}
-          isReadOnly={props.readOnly}
-          locale="en"
+      {/* le schéma reste monté quand la table est ouverte : on y
+        * revient avec la même vue (déplacement, zoom) */}
+      <div className="urban-dmn-editor-layer"
+        hidden={props.openedDecision !== null}>
+        <DrdView
+          definitions={state.model.definitions}
+          strokeStyles={props.strokeStyles}
+          fitKey={props.fitKey}
+          onSelectionChange={props.onSelectionChange}
+          apiRef={props.viewApi}
         />
       </div>
-      {props.attachLabel !== null && (
+      {props.openedDecision !== null && (
+        // provisoire : la table de décision maison arrive avec son
+        // ticket (90b9d233) ; d'ici là, la vue « table » existe pour
+        // que la navigation et ses événements restent ceux du contrat
+        <div className="urban-dmn-table-view">
+          <button type="button" onClick={props.onCloseTable}>
+            ← Retour au schéma
+          </button>
+          <h2>{props.openedDecision.nom}</h2>
+        </div>
+      )}
+      {props.attachLabel !== null && props.openedDecision === null && (
         <div className="urban-dmn-attach-bar">
           <button type="button" onClick={props.onAttach}>
             Rattacher «&nbsp;{props.attachLabel}&nbsp;»…
@@ -162,12 +160,13 @@ function View(props: {
 }
 
 /**
- * `<urban-dmn>` — DMN decision editor, built on Apache KIE's React
- * DMN editor.
+ * `<urban-dmn>` — DMN decision editor: the decision requirements
+ * diagram (DRD) and the decision table, drawn by the component itself
+ * (no Apache KIE since the epic « Éditeur DMN maison »).
  *
- * The editor renders in a shadow root: its (sizeable) stylesheet is
- * adopted there and does not touch the host page, and the host
- * page's styles do not reach the editor. Theming goes through
+ * The editor renders in a shadow root: its stylesheet is adopted
+ * there and does not touch the host page, and the host page's styles
+ * do not reach the editor. Theming goes through
  * `--urban-dmn-*` CSS variables set on the element (see
  * `themes.ts`), which inherit into the shadow tree.
  */
@@ -177,22 +176,15 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   #root: Root | null = null;
   #state: State = { kind: 'empty' };
   #delegates: UrbanDmnDelegates = {};
-  #editorRef: React.RefObject<DmnEditorRef> =
-    React.createRef<DmnEditorRef>();
+  #viewApi: React.MutableRefObject<DrdViewApi | null> = { current: null };
   #openedNodeId: string | undefined;
   /** Styles de trait (présentation seule, hors fichier). */
-  #strokeStyles = new Map<string, 'dashed' | 'dotted'>();
-  #strokeSheet = new CSSStyleSheet();
-  #selectionObserver: MutationObserver | null = null;
-  #lastSelectionIds = '';
+  #strokeStyles: ReadonlyMap<string, 'dashed' | 'dotted'> = new Map();
+  #selectedIds: string[] = [];
   #hidePropertiesPanel = false;
-  #hideDataTypes = false;
   #readOnly = false;
-  /** Un cadrage demandé par `setXml` et pas encore fait. */
-  #fitPending = false;
-  /** Invalide un cadrage en cours quand un nouveau `setXml` arrive. */
-  #fitGeneration = 0;
-  #resizeObserver: ResizeObserver | null = null;
+  /** Incrémenté à chaque `setXml` réussi : la vue se cadre sur le dessin. */
+  #fitKey = 0;
 
   constructor() {
     super();
@@ -201,24 +193,20 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     this.#container.className = 'urban-dmn-container';
     this.#shadow.appendChild(this.#container);
 
-    // the editor's sheet first, the component's one last so its
-    // :host declarations (theme mapping) win the cascade; the
-    // editor's sheet is shared and fills asynchronously; the stroke
-    // sheet is per-instance (per-node dash patterns)
+    // the provided/fetched editor sheet first (kept for
+    // `provideEditorCss`), the component's own last so its :host
+    // declarations (theme mapping) win the cascade
     this.#shadow.adoptedStyleSheets =
-      [ editorStyleSheet(), componentStyleSheet(), this.#strokeSheet ];
+      [ editorStyleSheet(), componentStyleSheet() ];
   }
 
   static get observedAttributes(): string[] {
-    return [ 'hide-properties-panel', 'hide-data-types', 'readonly' ];
+    return [ 'hide-properties-panel', 'readonly' ];
   }
 
   attributeChangedCallback(name: string): void {
     if (name === 'hide-properties-panel') {
       this.hidePropertiesPanel = this.hasAttribute('hide-properties-panel');
-    }
-    if (name === 'hide-data-types') {
-      this.hideDataTypes = this.hasAttribute('hide-data-types');
     }
     if (name === 'readonly') {
       this.readOnly = this.hasAttribute('readonly');
@@ -249,85 +237,9 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       this.#root = createRoot(this.#container);
     }
     this.#render();
-
-    // la sélection du DRD se lit sur les nœuds reactflow (classe
-    // `selected`, attribut data-id) : seul point d'observation
-    // stable sans modifier KIE
-    this.#selectionObserver = new MutationObserver(() => {
-      this.#emitSelectionIfChanged();
-      this.#leaveHiddenDataTypesTab();
-    });
-    this.#selectionObserver.observe(this.#container, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: [ 'class' ]
-    });
-
-    // un setXml fait pendant que l'élément était caché (onglet de
-    // l'hôte affiché plus tard) se cadre quand il prend une taille
-    this.#resizeObserver = new ResizeObserver(() => {
-      if (this.#fitPending) {
-        this.#fitToDrawing();
-      }
-    });
-    this.#resizeObserver.observe(this);
-
-    // window, phase de capture : avant l'écouteur de `document` de
-    // PatternFly (voir #keepMenuClickInside)
-    window.addEventListener('click', this.#keepMenuClickInside, true);
   }
 
-  /**
-   * Bug « le langage d'expression ne s'enregistre pas » (epic Retours
-   * d'intégration Ossie) : les menus PatternFly de KIE se ferment sur
-   * un clic « extérieur » détecté sur `document`. Sous Shadow DOM,
-   * `document` voit l'HÔTE comme cible : le clic sur une option
-   * passait pour extérieur, le menu disparaissait avant que l'option
-   * ne reçoive le clic, et le choix était perdu.
-   *
-   * Un clic fait DANS un tel menu ne concerne pas `document` : on
-   * l'arrête avant lui, et on le rejoue sur sa cible réelle sans
-   * franchir la frontière du Shadow DOM (`composed: false`), où React
-   * le traite normalement. Écarté : corriger PatternFly ou KIE
-   * (interdit), sortir l'éditeur du Shadow DOM (l'isolation est un
-   * engagement du composant).
-   */
-  #keepMenuClickInside = (event: MouseEvent): void => {
-    if (!event.isTrusted) {
-      return;
-    }
-    const target = event.composedPath()[0];
-    if (!(target instanceof Element) || target.getRootNode() !== this.#shadow
-      || !target.closest(SHADOW_MENU_SELECTOR)) {
-      return;
-    }
-    event.stopImmediatePropagation();
-    event.preventDefault();
-    target.dispatchEvent(new MouseEvent('click', {
-      bubbles: true,
-      cancelable: true,
-      composed: false,
-      clientX: event.clientX,
-      clientY: event.clientY,
-      screenX: event.screenX,
-      screenY: event.screenY,
-      button: event.button,
-      buttons: event.buttons,
-      detail: event.detail,
-      ctrlKey: event.ctrlKey,
-      shiftKey: event.shiftKey,
-      altKey: event.altKey,
-      metaKey: event.metaKey
-    }));
-  };
-
   disconnectedCallback(): void {
-    this.#selectionObserver?.disconnect();
-    this.#selectionObserver = null;
-    this.#resizeObserver?.disconnect();
-    this.#resizeObserver = null;
-    window.removeEventListener('click', this.#keepMenuClickInside, true);
     this.#root?.unmount();
     this.#root = null;
   }
@@ -347,9 +259,12 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
           refreshNames(model.definitions, options.referencedObjects);
         }
         this.#state = { kind: 'open', marshaller, model };
-        // les styles de trait sont une présentation du document ouvert
-        this.#strokeStyles.clear();
-        this.#strokeSheet.replaceSync('');
+        // les styles de trait, la sélection et la table ouverte
+        // appartiennent au document précédent
+        this.#strokeStyles = new Map();
+        this.#selectedIds = [];
+        this.#setOpenedNode(undefined);
+        this.#fitKey += 1;
       } catch (error) {
         failure = {
           code: 'xml_invalide',
@@ -362,97 +277,8 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     }
     this.#render();
     if (failure) {
-      this.#fitPending = false;
       this.#emitError(failure.code, failure.message, 'setXml');
-    } else {
-      this.#fitPending = true;
-      this.#fitToDrawing();
     }
-  }
-
-  /**
-   * Cadre la vue sur tout le dessin après `setXml` (epic Retours
-   * d'intégration Ossie) : KIE ouvre toujours la vue sur l'origine,
-   * et un dessin loin de l'origine laissait croire à un écran vide.
-   * KIE n'offre pas d'API de cadrage : on actionne son propre bouton
-   * « fit view », qui porte SES options (zoom ≤ 100 %, ≥ 10 %) —
-   * plutôt que de recalculer la vue, qu'on ne saurait de toute façon
-   * pas poser. Le cadrage ne touche que la vue : ni le modèle, ni
-   * `urban-dmn-change`.
-   *
-   * Il faut attendre que reactflow ait MESURÉ les nœuds (son cadrage
-   * ignore les nœuds sans taille). Élément caché ou de taille nulle :
-   * le cadrage reste en attente et le ResizeObserver le relance.
-   */
-  #fitToDrawing(): void {
-    const generation = ++this.#fitGeneration;
-    const deadline = performance.now() + 5000;
-    const attempt = () => {
-      if (generation !== this.#fitGeneration || !this.#fitPending
-        || this.#state.kind !== 'open') {
-        return;
-      }
-      const pane = this.#shadow.querySelector(PANE_SELECTOR);
-      const box = pane?.getBoundingClientRect();
-      if (!box || box.width === 0 || box.height === 0) {
-        // caché ou pas encore rendu : le ResizeObserver reprendra
-        if (pane || performance.now() > deadline) {
-          return;
-        }
-        requestAnimationFrame(attempt);
-        return;
-      }
-      const hasShapes = (this.#state.model.definitions['dmndi:DMNDI']
-        ?.['dmndi:DMNDiagram'] ?? []).some((d) =>
-        (d['dmndi:DMNDiagramElement'] ?? []).some(
-          (e) => e.__$$element === 'dmndi:DMNShape'));
-      if (!hasShapes) {
-        // diagramme vide : la vue par défaut convient
-        this.#fitPending = false;
-        return;
-      }
-      const nodes = [ ...this.#shadow.querySelectorAll(NODE_SELECTOR) ];
-      const measured = nodes.length > 0 && nodes.every((n) =>
-        n.getBoundingClientRect().width > 0);
-      const button = this.#shadow.querySelector<HTMLElement>(FIT_VIEW_SELECTOR);
-      if (!measured || !button) {
-        if (performance.now() < deadline) {
-          requestAnimationFrame(attempt);
-        }
-        return;
-      }
-      this.#fitPending = false;
-      this.#clickFitUntilViewMoves(button, generation);
-    };
-    attempt();
-  }
-
-  /**
-   * Le cadrage de reactflow ne fait RIEN (sans erreur) tant que son
-   * magasin n'a pas les tailles de tous les nœuds, ce qui arrive
-   * quelques images après leur rendu — instant que le DOM ne permet
-   * pas d'observer. On réactionne donc le bouton jusqu'à ce que la
-   * vue bouge, au plus quelques fois : le cadrage est idempotent, et
-   * une vue déjà cadrée ne bouge pas (on s'arrête alors au plafond).
-   */
-  #clickFitUntilViewMoves(button: HTMLElement, generation: number): void {
-    const viewport = this.#shadow.querySelector<HTMLElement>(VIEWPORT_SELECTOR);
-    const before = viewport?.style.transform;
-    let tries = 0;
-    const tick = () => {
-      if (generation !== this.#fitGeneration || !button.isConnected) {
-        return;
-      }
-      if (tries > 0 && viewport?.style.transform !== before) {
-        return;
-      }
-      if (tries++ >= 8) {
-        return;
-      }
-      button.click();
-      setTimeout(tick, 150);
-    };
-    tick();
   }
 
   getXml(): string {
@@ -467,10 +293,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     }
     const definitions = this.#state.model.definitions;
     const out: SelectedElement[] = [];
-    for (const node of this.#shadow.querySelectorAll(
-      SELECTED_NODE_SELECTOR)) {
-      const raw = node.getAttribute('data-id') ?? '';
-      const elementId = raw.startsWith('#') ? raw.slice(1) : raw;
+    for (const elementId of this.#selectedIds) {
       const pools = [
         ...(definitions.drgElement ?? []),
         ...(definitions.artifact ?? [])
@@ -497,53 +320,23 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   }
 
   set hidePropertiesPanel(value: boolean) {
+    // sans objet depuis l'éditeur maison (il n'a pas de panneau de
+    // propriétés interne : la grille est celle de l'hôte) ; accepté
+    // pour ne pas casser un hôte qui le pose encore
     this.#hidePropertiesPanel = Boolean(value);
-    this.#container.classList.toggle(
-      'urban-dmn-no-properties', this.#hidePropertiesPanel);
   }
 
-  /**
-   * Cache l'onglet « Data types » de l'éditeur : l'hôte porte la
-   * modélisation des données. Ne touche pas au modèle (types
-   * conservés à l'enregistrement, toujours utilisables).
-   */
-  get hideDataTypes(): boolean {
-    return this.#hideDataTypes;
-  }
-
-  set hideDataTypes(value: boolean) {
-    this.#hideDataTypes = Boolean(value);
-    this.#container.classList.toggle('urban-dmn-no-data-types', this.#hideDataTypes);
-    this.#leaveHiddenDataTypesTab();
-  }
-
-  /**
-   * Onglet caché mais courant (bascule à chaud, ou KIE qui y mène de
-   * lui-même — le lien « gérer les types » d'une table) : on revient
-   * au schéma, sinon l'utilisateur verrait un contenu sans onglet.
-   */
-  #leaveHiddenDataTypesTab(): void {
-    if (!this.#hideDataTypes) {
+  #onSelectionChange = (ids: string[]): void => {
+    if (ids.slice().sort().join('|') === this.#selectedIds.slice().sort().join('|')) {
       return;
     }
-    const tab = this.#shadow.querySelector(DATA_TYPES_TAB_SELECTOR);
-    if (tab?.classList.contains(CURRENT_TAB_CLASS)) {
-      this.#shadow.querySelector<HTMLElement>(EDITOR_TAB_SELECTOR + ' button')?.click();
-    }
-  }
-
-  #emitSelectionIfChanged(): void {
+    this.#selectedIds = ids;
     const selection = this.selection;
-    const ids = selection.map((s) => s.elementId).sort().join('|');
-    if (ids === this.#lastSelectionIds) {
-      return;
-    }
-    this.#lastSelectionIds = ids;
     this.#render();
     this.dispatchEvent(new CustomEvent(SELECTION_EVENT, {
       detail: { selection }
     }));
-  }
+  };
 
   /**
    * L'élément rattachable visé par la commande « Rattacher » : un
@@ -609,21 +402,8 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     const position = options.position ?? this.#viewCenterFor(160, 80);
 
     return this.#mutateModel((model) => {
-      const { href } = addStandaloneNode({
-        definitions: model.definitions,
-        drdIndex: 0,
-        newNode: {
-          type: NODE_TYPES[kind],
-          bounds: {
-            '@_x': position.x,
-            '@_y': position.y,
-            '@_width': 160,
-            '@_height': 80
-          }
-        },
-        externalModelsByNamespace: undefined
-      });
-      const id = href.startsWith('#') ? href.slice(1) : href;
+      const id = addNode(model.definitions, NATURE_OF_KIND[kind],
+        { ...position, width: 160, height: 80 }, name);
 
       const element = (model.definitions.drgElement ?? []).find(
         (e) => e['@_id'] === id);
@@ -662,22 +442,10 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
    * documenté, et il n'y a alors pas de « partie visible » à viser.
    */
   #viewCenterFor(width: number, height: number): { x: number; y: number } {
-    const fallback = { x: 80, y: 80 };
-    const pane = this.#shadow.querySelector(PANE_SELECTOR);
-    const viewport = this.#shadow.querySelector<HTMLElement>(VIEWPORT_SELECTOR);
-    const match = viewport?.style.transform.match(VIEWPORT_TRANSFORM);
-    if (!pane || !match) {
-      return fallback;
+    if (this.#openedNodeId !== undefined) {
+      return { x: 80, y: 80 };
     }
-    const box = pane.getBoundingClientRect();
-    const [ tx, ty, zoom ] = match.slice(1).map(Number);
-    if (box.width === 0 || box.height === 0 || !(zoom > 0)) {
-      return fallback;
-    }
-    return {
-      x: Math.round((box.width / 2 - tx) / zoom - width / 2),
-      y: Math.round((box.height / 2 - ty) / zoom - height / 2)
-    };
+    return this.#viewApi.current?.viewCenterFor(width, height) ?? { x: 80, y: 80 };
   }
 
   decisions(): DecisionEntry[] {
@@ -863,12 +631,15 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     if (traitStyle === undefined) {
       return;
     }
+    // une nouvelle Map : la vue redessine les nœuds sur l'identité
+    const next = new Map(this.#strokeStyles);
     if (traitStyle === 'solid') {
-      this.#strokeStyles.delete(elementId);
+      next.delete(elementId);
     } else {
-      this.#strokeStyles.set(elementId, traitStyle);
+      next.set(elementId, traitStyle);
     }
-    this.#strokeSheet.replaceSync(strokeStylesCss(this.#strokeStyles));
+    this.#strokeStyles = next;
+    this.#render();
   }
 
   references(): ReferenceEntry[] {
@@ -882,22 +653,15 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   }
 
   /**
-   * Le schéma courant en SVG (la vignette de la galerie), produit
-   * par l'éditeur embarqué.
+   * Le schéma courant en SVG (la vignette de la galerie), dessiné
+   * depuis le modèle comme l'export SVG : il ne dépend pas de
+   * l'affichage (élément caché ou jamais attaché compris).
    */
   async getDiagramSvg(): Promise<string> {
-    this.#openState('getDiagramSvg');
-    // l'éditeur rend undefined tant que son instance reactflow
-    // n'est pas enregistrée (course au montage) : on insiste
-    for (let attempt = 0; attempt < 300; attempt += 1) {
-      const svg = await this.#editorRef.current?.getDiagramSvg();
-      if (svg) {
-        return svg;
-      }
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-    }
-    throw this.#fail('editeur_indisponible',
-      'The editor produced no SVG in time.', 'getDiagramSvg');
+    const state = this.#openState('getDiagramSvg');
+    return renderDrdSvg(state.model.definitions, {
+      margin: 20, background: '#ffffff', strokeStyles: this.#strokeStyles
+    }).svg;
   }
 
   /**
@@ -1025,31 +789,20 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       throw this.#fail('aucune_decision',
         'The model has no decision.', operation);
     }
-    for (let attempt = 0; attempt < 60; attempt += 1) {
-      // attendre que KIE ait reçu le modèle courant : une décision
-      // créée juste avant (addReferencedNode) n'existe pas encore
-      // pour lui, et l'ouvrir le ferait planter (rendu React
-      // asynchrone)
-      if (this.#editorRef.current && this.#state.kind === 'open'
-        && this.#committedModel === this.#state.model) {
-        this.#editorRef.current.openBoxedExpressionEditor(id);
-        return id;
-      }
-      await new Promise((resolve) => requestAnimationFrame(resolve));
+    const target = decisions.find((d) => d['@_id'] === id);
+    if (!target) {
+      throw this.#fail('element_inconnu',
+        'No decision with id ' + id + '.', operation);
     }
-    throw this.#fail('editeur_indisponible',
-      'The editor did not mount in time.', operation);
+    this.#setOpenedNode(id);
+    this.#render();
+    return id;
   }
 
-  /**
-   * Returns to the diagram view. KIE exposes no API for this: the
-   * editor's own "Back to Diagram" control is clicked (workaround,
-   * see docs/faisabilite.md). No-op when the diagram is shown.
-   */
+  /** Retour au schéma ; sans effet si le schéma est affiché. */
   closeDecisionTable(): void {
-    const back = this.#shadow.querySelector<HTMLElement>(
-      BACK_TO_DIAGRAM_SELECTOR);
-    back?.click();
+    this.#setOpenedNode(undefined);
+    this.#render();
   }
 
   /** Id of the decision whose boxed expression is open, if any. */
@@ -1122,34 +875,9 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     return result;
   }
 
-  #onModelChange = (model: Normalized<DmnLatestModel>): void => {
-    if (this.#state.kind !== 'open') {
-      return;
-    }
-    this.#state = { ...this.#state, model };
-    // Rendre AUSSITÔT à KIE le modèle qu'il vient d'émettre. KIE
-    // réinitialise son état sur toute prop `model` d'identité
-    // nouvelle, et n'émet qu'après un délai (debounce) : sans ce
-    // rendu, le rendu suivant — déclenché par la sélection du nouvel
-    // élément, par exemple — lui repassait CE modèle alors qu'il
-    // avait déjà avancé, et effaçait le geste en cours. C'était le
-    // bug « un dépôt sur deux perdu » (epic Retours d'intégration
-    // Ossie) : l'utilisateur devait refaire chaque geste une fois
-    // sur deux.
-    this.#render();
-    if (!this.#readOnly) {
-      this.dispatchEvent(new CustomEvent(CHANGE_EVENT));
-    }
-  };
+  #onCloseTable = (): void => this.closeDecisionTable();
 
-  /** Le dernier modèle que l'éditeur KIE a effectivement reçu. */
-  #committedModel: Normalized<DmnLatestModel> | null = null;
-
-  #onModelCommitted = (model: Normalized<DmnLatestModel> | null): void => {
-    this.#committedModel = model;
-  };
-
-  #onOpenedNodeChange = (nodeId: string | undefined): void => {
+  #setOpenedNode(nodeId: string | undefined): void {
     if (nodeId === this.#openedNodeId) {
       return;
     }
@@ -1161,10 +889,15 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
         ? { vue: 'schema' }
         : { vue: 'table', decisionId: nodeId }
     }));
-  };
+  }
 
   #render(): void {
     const candidate = this.#attachCandidate();
+    const state = this.#state;
+    const opened = state.kind === 'open' && this.#openedNodeId !== undefined
+      ? (state.model.definitions.drgElement ?? []).find(
+        (e) => e['@_id'] === this.#openedNodeId)
+      : undefined;
     this.#root?.render(
       <View
         state={this.#state}
@@ -1173,10 +906,15 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
           ? candidate.nom || candidate.elementId
           : null}
         onAttach={this.#onAttach}
-        onModelChange={this.#onModelChange}
-        editorRef={this.#editorRef}
-        onOpenedNodeChange={this.#onOpenedNodeChange}
-        onModelCommitted={this.#onModelCommitted}
+        strokeStyles={this.#strokeStyles}
+        fitKey={this.#fitKey}
+        onSelectionChange={this.#onSelectionChange}
+        viewApi={this.#viewApi}
+        openedDecision={opened ? {
+          id: String(opened['@_id']),
+          nom: String(('@_name' in opened ? opened['@_name'] : '') ?? '')
+        } : null}
+        onCloseTable={this.#onCloseTable}
       />
     );
   }

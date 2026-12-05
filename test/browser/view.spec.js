@@ -71,7 +71,9 @@ describe('événement de changement de vue', () => {
     expect(vues.length).toBe(2);
   });
 
-  it('geste dans l’éditeur : « Back to Diagram » émet le schéma', async () => {
+  // la table maison et son retour au schéma arrivent avec le ticket
+  // 90b9d233 (epic 3cc68e1a) : test à réactiver et à adapter avec elle
+  it.skip('geste dans l’éditeur : « Back to Diagram » émet le schéma', async () => {
     await element.openDecisionTable();
     await until(() => vues.length === 1);
 
