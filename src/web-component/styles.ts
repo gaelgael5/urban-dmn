@@ -458,6 +458,60 @@ const THEME_CSS = reactFlowCss + `
 
 .urban-dmn-no-table p { margin: 0 0 12px; }
 
+.urban-dmn-table td:focus,
+.urban-dmn-table th[tabindex]:focus {
+  outline: 2px solid var(--urban-dmn-accent, #0066cc);
+  outline-offset: -2px;
+}
+
+.urban-dmn-cell-editor {
+  width: 100%;
+  min-width: 120px;
+  box-sizing: border-box;
+  font: inherit;
+  resize: vertical;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+
+.urban-dmn-table-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  font-size: 13px;
+}
+
+.urban-dmn-toolbar-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.urban-dmn-table-toolbar button,
+.urban-dmn-table-toolbar select {
+  font: inherit;
+  font-size: 13px;
+  padding: 3px 8px;
+  border: 1px solid var(--urban-dmn-border, #d2d2d2);
+  border-radius: 4px;
+  background: var(--urban-dmn-surface, #ffffff);
+  color: var(--urban-dmn-text, #151515);
+}
+
+.urban-dmn-table-toolbar button:disabled {
+  opacity: 0.45;
+}
+
+.urban-dmn-hit-policy-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .urban-dmn-table-view button {
   font: inherit;
   font-size: 13px;

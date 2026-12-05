@@ -41,7 +41,7 @@ import {
 } from '../drd/mutations.ts';
 import { nodeSizeOf, readDiagram } from '../drd/diagram.ts';
 import { TableView } from '../table/TableView.tsx';
-import { createTable } from '../table/table.ts';
+import { applyTableEdit, createTable, type TableEdit } from '../table/table.ts';
 import type { Box } from '../drd/shapes.ts';
 import { renderDrdSvg } from '../export/drd-svg.ts';
 import {
@@ -111,6 +111,7 @@ function View(props: {
   onCloseTable: () => void;
   onOpenTable: (id: string) => void;
   onCreateTable: () => void;
+  onTableEdit: (edit: TableEdit) => void;
   edit: DrdEditHandlers;
 }) {
   const { state } = props;
@@ -156,6 +157,7 @@ function View(props: {
           readOnly={props.readOnly}
           onClose={props.onCloseTable}
           onCreateTable={props.onCreateTable}
+          onEdit={props.onTableEdit}
         />
       )}
       {props.attachLabel !== null && props.openedDecision === null && (
@@ -900,6 +902,14 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     });
   };
 
+  /** Une modification de la table ouverte (cellule, ligne, colonne…). */
+  #onTableEdit = (edit: TableEdit): void => {
+    const id = this.#openedNodeId;
+    if (id !== undefined) {
+      this.#gesture((definitions) => applyTableEdit(definitions, id, edit));
+    }
+  };
+
   /** « Créer une table » sur la décision ouverte qui n'en a pas. */
   #onCreateTable = (): void => {
     const id = this.#openedNodeId;
@@ -1030,6 +1040,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
         onCloseTable={this.#onCloseTable}
         onOpenTable={this.#onOpenTable}
         onCreateTable={this.#onCreateTable}
+        onTableEdit={this.#onTableEdit}
         edit={this.#edit}
       />
     );
