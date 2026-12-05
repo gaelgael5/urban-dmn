@@ -164,3 +164,53 @@ describe('lecture seule', () => {
     autre.remove();
   });
 });
+
+describe('lecture seule de l’éditeur maison', () => {
+  it('test_ni_palette_ni_point_de_liaison_ni_commande_supprimer', async () => {
+    const sr = element.shadowRoot;
+    expect(sr.querySelector('.urban-dmn-palette')).toBeNull();
+    expect(sr.querySelector('.urban-dmn-handle-source')).toBeNull();
+    const node = sr.querySelector('.react-flow__node[data-id="_remise"]');
+    node.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    await wait(200);
+    expect([ ...sr.querySelectorAll('.urban-dmn-commands button') ].map((b) => b.textContent))
+      .toEqual([ 'Ouvrir la table' ]);
+    // double-clic : pas de champ de renommage
+    node.querySelector('svg').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await wait(100);
+    expect(node.querySelector('textarea')).toBeNull();
+  });
+
+  it('test_table_verrouillee_ni_edition_ni_commandes', async () => {
+    await element.openDecisionTable('_remise');
+    const sr = element.shadowRoot;
+    expect(sr.querySelector('.urban-dmn-table-toolbar')).toBeNull();
+    const cell = sr.querySelector('.urban-dmn-cell-input');
+    cell.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    cell.focus();
+    cell.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await wait(100);
+    expect(sr.querySelector('.urban-dmn-table textarea')).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('test_bascule_a_chaud_garde_la_vue_et_la_selection', async () => {
+    const sr = element.shadowRoot;
+    const node = sr.querySelector('.react-flow__node[data-id="_remise"]');
+    const r = node.getBoundingClientRect();
+    const opts = { bubbles: true, composed: true, view: window, button: 0,
+      clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+    for (const t of [ 'mousedown', 'mouseup', 'click' ]) {
+      node.dispatchEvent(new MouseEvent(t, opts));
+    }
+    await until(() => element.selection.length === 1);
+    const vue = sr.querySelector('.react-flow__viewport').style.transform;
+    element.readOnly = false;
+    await until(() => sr.querySelector('.urban-dmn-palette'));
+    expect(sr.querySelector('.react-flow__viewport').style.transform).toBe(vue);
+    expect(element.selection.map((s) => s.elementId)).toEqual([ '_remise' ]);
+    element.readOnly = true;
+    await until(() => !sr.querySelector('.urban-dmn-palette'));
+    expect(element.selection.map((s) => s.elementId)).toEqual([ '_remise' ]);
+  });
+});
