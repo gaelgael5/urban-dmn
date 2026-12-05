@@ -59,6 +59,19 @@ export const NODE_SELECTOR = '.react-flow__node';
 export const SHADOW_MENU_SELECTOR = '.pf-v5-c-select__menu';
 
 /**
+ * The editor's tabs (PatternFly Tabs, `kie-dmn-editor--tabs`), in
+ * KIE's fixed order: Editor, Data types, Included models. KIE has no
+ * prop to hide a tab: `hide-data-types` hides the second one by CSS,
+ * and leaves it (back to the first) if it is the current one.
+ */
+export const EDITOR_TAB_SELECTOR =
+  '.kie-dmn-editor--tabs > .pf-v5-c-tabs__list > .pf-v5-c-tabs__item:nth-child(1)';
+export const DATA_TYPES_TAB_SELECTOR =
+  '.kie-dmn-editor--tabs > .pf-v5-c-tabs__list > .pf-v5-c-tabs__item:nth-child(2)';
+/** PatternFly's class of the current tab. */
+export const CURRENT_TAB_CLASS = 'pf-m-current';
+
+/**
  * `hide-properties-panel` hides these two pieces of the editor (the
  * toggle button and the drawer panel).
  */

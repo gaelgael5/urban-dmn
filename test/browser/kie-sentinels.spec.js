@@ -28,6 +28,9 @@ import * as renameNodeModule
 import { UrbanDmnElement } from '../../src/index.ts';
 import {
   BACK_TO_DIAGRAM_SELECTOR,
+  CURRENT_TAB_CLASS,
+  DATA_TYPES_TAB_SELECTOR,
+  EDITOR_TAB_SELECTOR,
   FIT_VIEW_SELECTOR,
   KIE_DEEP_IMPORTS,
   NODE_SELECTOR,
@@ -303,6 +306,21 @@ describe('sentinelles KIE', () => {
       SHADOW_MENU_SELECTOR + ' .pf-v5-c-select__menu-item'), 3000),
     `le menu ouvert n'est plus un \`${ SHADOW_MENU_SELECTOR }\` du shadow root.`,
     reparer);
+  });
+
+  it('onglets : « Editor » puis « Data types », onglet courant marqué', async () => {
+    await mountRemise();
+    const reparer = 'EDITOR_TAB_SELECTOR / DATA_TYPES_TAB_SELECTOR / '
+      + 'CURRENT_TAB_CLASS (kie-coupling.ts) — sans eux, hide-data-types '
+      + 'cache le mauvais onglet ou n\'en sort plus.';
+    const editeur = element.shadowRoot.querySelector(EDITOR_TAB_SELECTOR);
+    const types = element.shadowRoot.querySelector(DATA_TYPES_TAB_SELECTOR);
+    sentinel(editeur?.textContent.includes('Editor'),
+      `le premier onglet n'est plus « Editor » : « ${ editeur?.textContent } ».`, reparer);
+    sentinel(types?.textContent.includes('Data types'),
+      `le deuxième onglet n'est plus « Data types » : « ${ types?.textContent } ».`, reparer);
+    sentinel(editeur.classList.contains(CURRENT_TAB_CLASS),
+      `l'onglet courant ne porte plus \`${ CURRENT_TAB_CLASS }\`.`, reparer);
   });
 
   it('panneau de propriétés : les pièces masquées existent', async () => {

@@ -40,6 +40,9 @@ Ajouts :
   dans `addReferencedNode`, le délégué `attach` (commande
   « Rattacher »), `resolveNodeStyle` et `setElementReference`. Valeur
   par défaut inchangée (`inputData`).
+- **Option `hideDataTypes`** (attribut `hide-data-types`) : cache
+  l'onglet « Data types » quand l'hôte porte la modélisation des
+  données. Modèle intact ; par défaut, rien ne change.
 - **`setXml` cadre la vue sur tout le dessin** (zoom ≤ 100 %), au
   lieu de l'ouvrir sur l'origine : un dessin loin de l'origine ne
   donne plus un écran vide. Sans `urban-dmn-change`, sans toucher

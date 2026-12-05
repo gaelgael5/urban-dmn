@@ -10,7 +10,7 @@
  */
 
 import {
-  PORTAL_ROOT_CLASSES, PROPERTIES_PANEL_SELECTORS
+  DATA_TYPES_TAB_SELECTOR, PORTAL_ROOT_CLASSES, PROPERTIES_PANEL_SELECTORS
 } from './kie-coupling.ts';
 
 /** Rewrites document-level selectors to shadow-level ones. */
@@ -260,6 +260,14 @@ const THEME_CSS = `
 ${ PROPERTIES_PANEL_SELECTORS
     .map((selector) => '.urban-dmn-no-properties ' + selector)
     .join(',\n') } {
+  display: none;
+}
+
+/* L'hôte porte la modélisation des données (Ossie-studio : ses
+ * datasets) : sur demande, l'onglet « Data types » disparaît. Les
+ * types du modèle restent intacts et utilisables. display: none le
+ * retire aussi de l'ordre de tabulation (pas atteignable au clavier). */
+.urban-dmn-no-data-types ${ DATA_TYPES_TAB_SELECTOR } {
   display: none;
 }
 

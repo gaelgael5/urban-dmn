@@ -262,6 +262,13 @@ export interface UrbanDmnApi {
   hidePropertiesPanel: boolean;
 
   /**
+   * Hides the editor's « Data types » tab (the host models its data
+   * itself). The model is untouched: types are kept on save and stay
+   * usable. Also set with the `hide-data-types` attribute.
+   */
+  hideDataTypes: boolean;
+
+  /**
    * Read-only mode: the same editor, locked. Navigation, zoom,
    * selection and opening the decision table keep working; nothing
    * can be modified, the mutation APIs refuse with a clear error,

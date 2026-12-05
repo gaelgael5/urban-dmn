@@ -44,7 +44,8 @@ import {
   type UrbanDmnErrorCode
 } from '../errors.ts';
 import {
-  BACK_TO_DIAGRAM_SELECTOR, FIT_VIEW_SELECTOR, NODE_SELECTOR,
+  BACK_TO_DIAGRAM_SELECTOR, CURRENT_TAB_CLASS, DATA_TYPES_TAB_SELECTOR,
+  EDITOR_TAB_SELECTOR, FIT_VIEW_SELECTOR, NODE_SELECTOR,
   PANE_SELECTOR, SELECTED_NODE_SELECTOR, SHADOW_MENU_SELECTOR,
   VIEWPORT_SELECTOR, VIEWPORT_TRANSFORM
 } from './kie-coupling.ts';
@@ -184,6 +185,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   #selectionObserver: MutationObserver | null = null;
   #lastSelectionIds = '';
   #hidePropertiesPanel = false;
+  #hideDataTypes = false;
   #readOnly = false;
   /** Un cadrage demandé par `setXml` et pas encore fait. */
   #fitPending = false;
@@ -207,12 +209,15 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   }
 
   static get observedAttributes(): string[] {
-    return [ 'hide-properties-panel', 'readonly' ];
+    return [ 'hide-properties-panel', 'hide-data-types', 'readonly' ];
   }
 
   attributeChangedCallback(name: string): void {
     if (name === 'hide-properties-panel') {
       this.hidePropertiesPanel = this.hasAttribute('hide-properties-panel');
+    }
+    if (name === 'hide-data-types') {
+      this.hideDataTypes = this.hasAttribute('hide-data-types');
     }
     if (name === 'readonly') {
       this.readOnly = this.hasAttribute('readonly');
@@ -247,8 +252,10 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     // la sélection du DRD se lit sur les nœuds reactflow (classe
     // `selected`, attribut data-id) : seul point d'observation
     // stable sans modifier KIE
-    this.#selectionObserver = new MutationObserver(
-      () => this.#emitSelectionIfChanged());
+    this.#selectionObserver = new MutationObserver(() => {
+      this.#emitSelectionIfChanged();
+      this.#leaveHiddenDataTypesTab();
+    });
     this.#selectionObserver.observe(this.#container, {
       subtree: true,
       childList: true,
@@ -492,6 +499,36 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     this.#hidePropertiesPanel = Boolean(value);
     this.#container.classList.toggle(
       'urban-dmn-no-properties', this.#hidePropertiesPanel);
+  }
+
+  /**
+   * Cache l'onglet « Data types » de l'éditeur : l'hôte porte la
+   * modélisation des données. Ne touche pas au modèle (types
+   * conservés à l'enregistrement, toujours utilisables).
+   */
+  get hideDataTypes(): boolean {
+    return this.#hideDataTypes;
+  }
+
+  set hideDataTypes(value: boolean) {
+    this.#hideDataTypes = Boolean(value);
+    this.#container.classList.toggle('urban-dmn-no-data-types', this.#hideDataTypes);
+    this.#leaveHiddenDataTypesTab();
+  }
+
+  /**
+   * Onglet caché mais courant (bascule à chaud, ou KIE qui y mène de
+   * lui-même — le lien « gérer les types » d'une table) : on revient
+   * au schéma, sinon l'utilisateur verrait un contenu sans onglet.
+   */
+  #leaveHiddenDataTypesTab(): void {
+    if (!this.#hideDataTypes) {
+      return;
+    }
+    const tab = this.#shadow.querySelector(DATA_TYPES_TAB_SELECTOR);
+    if (tab?.classList.contains(CURRENT_TAB_CLASS)) {
+      this.#shadow.querySelector<HTMLElement>(EDITOR_TAB_SELECTOR + ' button')?.click();
+    }
   }
 
   #emitSelectionIfChanged(): void {

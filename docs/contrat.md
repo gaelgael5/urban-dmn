@@ -63,6 +63,7 @@ déclaration préalable (aucun `process` à déclarer) — gardé en CI par
 |---|---|
 | `readonly` | équivaut à `readOnly = true` (présence = vrai) |
 | `hide-properties-panel` | équivaut à `hidePropertiesPanel = true` |
+| `hide-data-types` | équivaut à `hideDataTypes = true` |
 
 ## Propriétés
 
@@ -71,6 +72,7 @@ déclaration préalable (aucun `process` à déclarer) — gardé en CI par
 | `delegates` | `UrbanDmnDelegates` | lecture / écriture | fonctions de rappel vers l'hôte (voir « Délégués ») |
 | `readOnly` | `boolean` | lecture / écriture | le même éditeur, verrouillé : navigation, zoom, sélection et ouverture de table restent possibles ; les méthodes de modification lèvent `lecture_seule` ; aucun `urban-dmn-change`. Bascule immédiate |
 | `hidePropertiesPanel` | `boolean` | lecture / écriture | cache le panneau de propriétés interne (l'hôte a sa propre property grid) |
+| `hideDataTypes` | `boolean` | lecture / écriture | cache l'onglet « Data types » (l'hôte porte la modélisation des données) ; le modèle n'est pas touché, ses types restent conservés et utilisables. Basculé à chaud depuis cet onglet, l'éditeur revient au schéma ; aucun `urban-dmn-change` |
 | `selection` | `SelectedElement[]` | lecture | éléments du schéma sélectionnés |
 | `openedDecisionId` | `string \| undefined` | lecture | décision dont la table est ouverte |
 | `originalVersion` | `string \| undefined` | lecture | version DMN du fichier passé à `setXml` |

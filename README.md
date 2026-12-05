@@ -70,7 +70,9 @@ DMN minimal valide.
 ## Propriétés (la grille de propriétés de l'hôte)
 
 L'hôte masque le panneau de l'éditeur (`hide-properties-panel`) et
-affiche le sien, par l'API de propriétés :
+affiche le sien, par l'API de propriétés. S'il porte aussi la
+modélisation des données, `hide-data-types` cache l'onglet « Data
+types » (le modèle et ses types restent intacts) :
 
 ```js
 editor.addEventListener("urban-dmn-selection", (e) => {
