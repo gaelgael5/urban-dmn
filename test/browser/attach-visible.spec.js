@@ -28,7 +28,6 @@ async function until(condition, { timeout = 15000, step = 100 } = {}) {
   }
 }
 
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let element;
 
@@ -49,7 +48,16 @@ async function monter({ width, height, hidePropertiesPanel = false }) {
   element.setXml(remise);
   await until(() => element.shadowRoot.querySelector(
     '.react-flow__node[data-id="_client"]'));
-  await wait(400);
+  // le cadrage d'ouverture déplace la vue : cliquer avant qu'elle soit
+  // stable ferait tomber le clic à côté du nœud (sous charge)
+  let previous = '';
+  await until(() => {
+    const current = element.shadowRoot.querySelector('.react-flow__viewport')
+      ?.style.transform ?? '';
+    const stable = current !== '' && current === previous;
+    previous = current;
+    return stable;
+  }, { step: 250 });
 }
 
 async function selectionnerALaSouris(nodeId) {

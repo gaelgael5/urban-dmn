@@ -4,6 +4,7 @@
 <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/"
              xmlns:dmndi="https://www.omg.org/spec/DMN/20230324/DMNDI/"
              xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/"
+             xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/"
              id="_proprietes" name="Remises"
              namespace="https://urban-dmn.example/remises">
   <description>Calcul des remises</description>
@@ -42,6 +43,7 @@
       <dmndi:DMNShape id="_s3" dmnElementRef="_bareme"><dc:Bounds x="300" y="40" width="160" height="80" /></dmndi:DMNShape>
       <dmndi:DMNShape id="_s4" dmnElementRef="_politique"><dc:Bounds x="300" y="240" width="160" height="80" /></dmndi:DMNShape>
       <dmndi:DMNShape id="_s6" dmnElementRef="_service" isCollapsed="true"><dc:Bounds x="540" y="240" width="160" height="80" /></dmndi:DMNShape>
+      <dmndi:DMNEdge id="_e1" dmnElementRef="_ir-montant"><di:waypoint x="120" y="240" /><di:waypoint x="120" y="120" /></dmndi:DMNEdge>
       <dmndi:DMNShape id="_s5" dmnElementRef="_note"><dc:Bounds x="540" y="40" width="200" height="60" /></dmndi:DMNShape>
     </dmndi:DMNDiagram>
   </dmndi:DMNDI>

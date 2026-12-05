@@ -96,19 +96,16 @@ describe('<urban-dmn>', () => {
     await until(() => element.shadowRoot.textContent.includes('Loan approval'));
   });
 
-  // l'édition à la souris arrive avec le ticket 7709ca24 « Éditer le
-  // schéma » (epic 3cc68e1a) : test à réactiver et à adapter avec lui
-  it.skip('fires a change event when the model is edited', async () => {
+  it('fires a change event when the model is edited', async () => {
     element.setXml(loanApproval);
     await until(() => element.shadowRoot.textContent.includes('Loan approval'));
 
     const onChange = vi.fn();
     element.addEventListener('urban-dmn-change', onChange);
 
-    // the editor reports model changes through onModelChange, which
-    // the element re-emits; dragging a node is the lightest real
-    // edit we can automate here (d3-drag needs `view`, coordinates,
-    // and mousemove/mouseup on the window).
+    // dragging a node is the lightest real edit we can automate here
+    // (d3-drag needs `view`, coordinates, and mousemove/mouseup on the
+    // window); the element emits one change when the drag ends.
     const node = await until(() =>
       [ ...element.shadowRoot.querySelectorAll('.react-flow__node') ].find(
         (n) => n.textContent.includes('Loan approval')));

@@ -138,7 +138,7 @@ function layout(definitions: any): DrdNode[] {
 }
 
 /** Center of a node's border on the side facing `toward`. */
-function anchor(node: Box, toward: { x: number; y: number }) {
+export function anchor(node: Box, toward: { x: number; y: number }) {
   const cx = node.x + node.width / 2;
   const cy = node.y + node.height / 2;
   const dx = toward.x - cx;
@@ -152,7 +152,7 @@ function anchor(node: Box, toward: { x: number; y: number }) {
   return { x: cx + dx * scale, y: cy + dy * scale };
 }
 
-const center = (b: Box) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+export const center = (b: Box) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
 
 /** The first DRD of the model, ready to display. */
 export function readDiagram(definitions: any): DrdData {

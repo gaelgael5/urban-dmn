@@ -264,10 +264,106 @@ const THEME_CSS = reactFlowCss + `
 }
 
 /* React Flow needs handles to draw an edge; ours follow the DMNDI
- * waypoints, so the handles stay invisible. */
-.urban-dmn-drd .urban-dmn-handle {
-  opacity: 0;
+ * waypoints. The target handle is an invisible point at the node's
+ * center (a link dropped anywhere on the node reaches it through the
+ * connection radius); the source handle is the dot to drag a link
+ * from, shown on hover or selection. */
+.urban-dmn-drd .urban-dmn-handle-target {
+  top: 50%;
+  left: 50%;
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  background: transparent;
   pointer-events: none;
+}
+
+.urban-dmn-drd .urban-dmn-handle-source {
+  width: 12px;
+  height: 12px;
+  right: -6px;
+  border: 2px solid var(--urban-dmn-surface, #ffffff);
+  background: var(--urban-dmn-accent, #0066cc);
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+
+.urban-dmn-drd .react-flow__node:hover .urban-dmn-handle-source,
+.urban-dmn-drd .react-flow__node.selected .urban-dmn-handle-source {
+  opacity: 1;
+}
+
+.urban-dmn-drd .urban-dmn-resize-handle {
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  background: var(--urban-dmn-surface, #ffffff);
+  border: 1px solid var(--urban-dmn-accent, #0066cc);
+}
+
+.urban-dmn-drd .urban-dmn-resize-line {
+  border-color: transparent;
+}
+
+.urban-dmn-drd .urban-dmn-edge.selected path {
+  stroke: var(--urban-dmn-accent, #0066cc);
+}
+
+.urban-dmn-name-editor {
+  position: absolute;
+  inset: 6px;
+  resize: none;
+  font: 16px/1.5 var(--urban-dmn-font-family, Arial, Helvetica, sans-serif);
+  text-align: center;
+  border: 1px solid var(--urban-dmn-accent, #0066cc);
+  border-radius: 2px;
+  background: var(--urban-dmn-surface, #ffffff);
+  color: var(--urban-dmn-text, #151515);
+  padding: 4px;
+  box-sizing: border-box;
+}
+
+.urban-dmn-flow {
+  width: 100%;
+  height: 100%;
+}
+
+.urban-dmn-palette {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  background: var(--urban-dmn-surface, #ffffff);
+  border: 1px solid var(--urban-dmn-border, #d2d2d2);
+  border-radius: 4px;
+}
+
+.urban-dmn-palette-item {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  cursor: grab;
+}
+
+.urban-dmn-palette-item:hover {
+  border-color: var(--urban-dmn-accent, #0066cc);
+}
+
+.urban-dmn-commands button {
+  font: 13px/1.4 var(--urban-dmn-font-family, Arial, Helvetica, sans-serif);
+  padding: 4px 10px;
+  border: 1px solid var(--urban-dmn-border, #d2d2d2);
+  border-radius: 4px;
+  background: var(--urban-dmn-surface, #ffffff);
+  color: var(--urban-dmn-text, #151515);
+  cursor: pointer;
 }
 
 .urban-dmn-controls {

@@ -35,8 +35,12 @@ import {
   type ErrorDetail,
   type UrbanDmnErrorCode
 } from '../errors.ts';
-import { DrdView, type DrdViewApi } from '../drd/DrdView.tsx';
-import { addNode } from '../drd/mutations.ts';
+import { DrdView, type DrdEditHandlers, type DrdViewApi } from '../drd/DrdView.tsx';
+import {
+  addNode, connect, deleteItems, materialize, renameElement, setNodeBounds
+} from '../drd/mutations.ts';
+import { nodeSizeOf, readDiagram } from '../drd/diagram.ts';
+import type { Box } from '../drd/shapes.ts';
 import { renderDrdSvg } from '../export/drd-svg.ts';
 import {
   listReferences, referenceOf, refreshNames, setReferenceOn
@@ -102,6 +106,7 @@ function View(props: {
   viewApi: React.MutableRefObject<DrdViewApi | null>;
   openedDecision: { id: string; nom: string } | null;
   onCloseTable: () => void;
+  edit: DrdEditHandlers;
 }) {
   const { state } = props;
 
@@ -135,6 +140,8 @@ function View(props: {
           fitKey={props.fitKey}
           onSelectionChange={props.onSelectionChange}
           apiRef={props.viewApi}
+          readOnly={props.readOnly}
+          {...props.edit}
         />
       </div>
       {props.openedDecision !== null && (
@@ -877,6 +884,86 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
 
   #onCloseTable = (): void => this.closeDecisionTable();
 
+  // ── gestes du schéma : chacun = une écriture du modèle, un
+  // urban-dmn-change (jamais en lecture seule, où la vue ne les offre
+  // d'ailleurs pas)
+
+  /**
+   * Applique un geste ; `apply` rend false quand il n'y a rien à
+   * écrire (lien refusé par la norme, nom inchangé…) : alors aucun
+   * événement. Un fichier sans DMNDI dont la vue a proposé une
+   * disposition la reçoit d'abord, dans la même écriture.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  #gesture(apply: (definitions: any) => boolean): boolean {
+    if (this.#readOnly || this.#state.kind !== 'open') {
+      return false;
+    }
+    const model = structuredClone(this.#state.model);
+    const view = readDiagram(model.definitions);
+    if (view.generated) {
+      materialize(model.definitions, view.nodes);
+    }
+    if (!apply(model.definitions)) {
+      return false;
+    }
+    this.#state = { ...this.#state, model };
+    this.#render();
+    this.dispatchEvent(new CustomEvent(CHANGE_EVENT));
+    return true;
+  }
+
+  #edit: DrdEditHandlers = {
+    onCreate: (kind, point) => {
+      const size = nodeSizeOf(kind);
+      let id: string | null = null;
+      // le nœud est centré sous le pointeur, aligné sur la grille
+      const snap = (n: number) => Math.round(n / 20) * 20;
+      this.#gesture((definitions) => {
+        id = addNode(definitions, kind, { x: snap(point.x - size.width / 2),
+          y: snap(point.y - size.height / 2), ...size });
+        return true;
+      });
+      return id;
+    },
+    onMove: (id: string, box: Box) => {
+      this.#gesture((definitions) => setNodeBounds(definitions, id, box));
+    },
+    onConnect: (sourceId, targetId) =>
+      this.#gesture((definitions) => connect(definitions, sourceId, targetId) !== null),
+    onRename: (id, name) => {
+      const trimmed = name.trim();
+      this.#gesture((definitions) => {
+        const element = [ ...(definitions.drgElement ?? []), ...(definitions.artifact ?? []) ]
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          .find((e: any) => e['@_id'] === id);
+        if (!element) {
+          return false;
+        }
+        if (element.__$$element === 'textAnnotation') {
+          // une annotation porte un texte, qui peut être vide
+          if ((element.text?.__$$text ?? '') === name) {
+            return false;
+          }
+          element.text = { __$$text: name };
+          return true;
+        }
+        // un nom vide est refusé : l'ancien nom reste
+        if (trimmed === '' || trimmed === element['@_name']) {
+          return false;
+        }
+        renameElement(definitions, id, trimmed);
+        return true;
+      });
+    },
+    onDelete: (nodeIds, edgeIds) => {
+      this.#gesture((definitions) => {
+        deleteItems(definitions, nodeIds, edgeIds);
+        return nodeIds.length + edgeIds.length > 0;
+      });
+    }
+  };
+
   #setOpenedNode(nodeId: string | undefined): void {
     if (nodeId === this.#openedNodeId) {
       return;
@@ -915,6 +1002,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
           nom: String(('@_name' in opened ? opened['@_name'] : '') ?? '')
         } : null}
         onCloseTable={this.#onCloseTable}
+        edit={this.#edit}
       />
     );
   }
