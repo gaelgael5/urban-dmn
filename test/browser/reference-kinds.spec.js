@@ -118,3 +118,44 @@ describe('Decision et BKM rattachables', () => {
     expect(natureDe(id)).toBe('inputData');
   });
 });
+
+describe('nœud de l’hôte sans position (addReferencedNode)', () => {
+  /** Monte l'éditeur sur un dessin décalé loin de l'origine. */
+  async function monterLoin() {
+    const loin = remise
+      .replace(/(<dc:Bounds[^>]*\by=")(-?[\d.]+)/g, (_, a, v) => a + (Number(v) - 5000))
+      .replace(/(<di:waypoint[^>]*\by=")(-?[\d.]+)/g, (_, a, v) => a + (Number(v) - 5000));
+    await monter(loin, '_remise');
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+
+  it('test_sans_position_arrive_au_centre_de_la_vue', async () => {
+    await monterLoin();
+    const id = element.addReferencedNode({ cle: 'OBJ-C', nom: 'Au centre' });
+    const node = await until(() =>
+      element.shadowRoot.querySelector(`.react-flow__node[data-id="${ id }"]`));
+    const r = node.getBoundingClientRect();
+    const v = element.shadowRoot.querySelector('.react-flow__pane').getBoundingClientRect();
+    expect(Math.abs(r.left + r.width / 2 - (v.left + v.width / 2))).toBeLessThan(3);
+    expect(Math.abs(r.top + r.height / 2 - (v.top + v.height / 2))).toBeLessThan(3);
+  });
+
+  it('test_avec_position_exactement_a_la_position', async () => {
+    await monterLoin();
+    const id = element.addReferencedNode({ cle: 'OBJ-P', position: { x: 640, y: 260 } });
+    const doc = new DOMParser().parseFromString(element.getXml(), 'application/xml');
+    const b = doc.querySelector(`[dmnElementRef="${ id }"] Bounds`);
+    expect([ b.getAttribute('x'), b.getAttribute('y') ]).toEqual([ '640', '260' ]);
+  });
+
+  it('test_schema_non_affiche_repli_en_80_80', async () => {
+    element = document.createElement('urban-dmn');
+    element.style.display = 'none';
+    document.body.appendChild(element);
+    element.setXml(remise);
+    const id = element.addReferencedNode({ cle: 'OBJ-H' });
+    const doc = new DOMParser().parseFromString(element.getXml(), 'application/xml');
+    const b = doc.querySelector(`[dmnElementRef="${ id }"] Bounds`);
+    expect([ b.getAttribute('x'), b.getAttribute('y') ]).toEqual([ '80', '80' ]);
+  });
+});

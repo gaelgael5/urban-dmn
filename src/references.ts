@@ -122,6 +122,13 @@ export function refreshNames(
       if (element.variable) {
         element.variable['@_name'] = name;
       }
+      // une décision ou un BKM rattaché (depuis l'éditeur maison) : le
+      // libellé de son expression suit, comme au renommage à la main
+      for (const logic of [ element.expression, element.encapsulatedLogic ]) {
+        if (logic && '@_label' in logic) {
+          logic['@_label'] = name;
+        }
+      }
       renamed += 1;
     }
   }
