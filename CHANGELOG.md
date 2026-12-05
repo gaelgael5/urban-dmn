@@ -14,6 +14,12 @@ Corrections :
   exemple à la sélection du nouvel élément), et KIE effaçait le
   geste en cours. Visible surtout en posant des éléments depuis la
   palette, un dépôt sur deux.
+- **Choisir une option dans un menu du panneau de propriétés** (langage
+  d'expression, options de police…) n'avait aucun effet : sous
+  Shadow DOM, le menu prenait le clic de l'option pour un clic
+  extérieur et se fermait avant de le recevoir. Le langage
+  d'expression choisi est maintenant écrit dans le fichier et émet
+  `urban-dmn-change`.
 
 Ajout :
 

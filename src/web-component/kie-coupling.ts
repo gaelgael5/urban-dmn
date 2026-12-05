@@ -48,6 +48,17 @@ export const FIT_VIEW_SELECTOR = '.react-flow__controls-fitview';
 export const NODE_SELECTOR = '.react-flow__node';
 
 /**
+ * PatternFly (deprecated) Select menus rendered INSIDE the shadow
+ * root (KIE's expression-language field, font options…). Their
+ * « click outside » detection listens on `document`, where a click
+ * in the shadow tree is retargeted to the host: an option click
+ * looked like an outside click and closed the menu before the option
+ * got it. The component keeps clicks made in these menus from
+ * reaching `document` (see `#keepMenuClickInside`).
+ */
+export const SHADOW_MENU_SELECTOR = '.pf-v5-c-select__menu';
+
+/**
  * `hide-properties-panel` hides these two pieces of the editor (the
  * toggle button and the drawer panel).
  */

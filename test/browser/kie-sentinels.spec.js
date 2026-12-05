@@ -32,6 +32,7 @@ import {
   PORTAL_ROOT_CLASSES,
   PROPERTIES_PANEL_SELECTORS,
   SELECTED_NODE_SELECTOR,
+  SHADOW_MENU_SELECTOR,
   VIEWPORT_SELECTOR,
   VIEWPORT_TRANSFORM
 } from '../../src/web-component/kie-coupling.ts';
@@ -229,6 +230,25 @@ describe('sentinelles KIE', () => {
     button.click();
     sentinel(await eventually(() => viewport.style.transform !== loin, 3000),
       'le bouton « fit view » ne déplace plus la vue.', reparer);
+  });
+
+  it('menus PatternFly dans le shadow root : classe du menu ouvert', async () => {
+    await mountRemise();
+    const reparer = 'SHADOW_MENU_SELECTOR (kie-coupling.ts) — sans lui, un '
+      + 'clic sur une option de menu (langage d\'expression…) est perdu.';
+    const toggle = element.shadowRoot.querySelector(
+      '.kie-dmn-editor--properties-panel-toggle-button');
+    toggle.click();
+    const select = await eventually(() => element.shadowRoot.querySelector(
+      '.pf-v5-c-select__toggle-button, .pf-v5-c-select__toggle'));
+    sentinel(select, 'le champ « Expression language » (Select PatternFly) a disparu.',
+      reparer);
+    element.shadowRoot.querySelector('.pf-v5-c-select__toggle-button, .pf-v5-c-select__toggle')
+      .click();
+    sentinel(await eventually(() => element.shadowRoot.querySelector(
+      SHADOW_MENU_SELECTOR + ' .pf-v5-c-select__menu-item'), 3000),
+    `le menu ouvert n'est plus un \`${ SHADOW_MENU_SELECTOR }\` du shadow root.`,
+    reparer);
   });
 
   it('panneau de propriétés : les pièces masquées existent', async () => {

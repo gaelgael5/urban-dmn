@@ -39,7 +39,7 @@ import {
 } from '../errors.ts';
 import {
   BACK_TO_DIAGRAM_SELECTOR, FIT_VIEW_SELECTOR, NODE_SELECTOR,
-  PANE_SELECTOR, SELECTED_NODE_SELECTOR,
+  PANE_SELECTOR, SELECTED_NODE_SELECTOR, SHADOW_MENU_SELECTOR,
   VIEWPORT_SELECTOR, VIEWPORT_TRANSFORM
 } from './kie-coupling.ts';
 import {
@@ -230,13 +230,62 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       }
     });
     this.#resizeObserver.observe(this);
+
+    // window, phase de capture : avant l'écouteur de `document` de
+    // PatternFly (voir #keepMenuClickInside)
+    window.addEventListener('click', this.#keepMenuClickInside, true);
   }
+
+  /**
+   * Bug « le langage d'expression ne s'enregistre pas » (epic Retours
+   * d'intégration Ossie) : les menus PatternFly de KIE se ferment sur
+   * un clic « extérieur » détecté sur `document`. Sous Shadow DOM,
+   * `document` voit l'HÔTE comme cible : le clic sur une option
+   * passait pour extérieur, le menu disparaissait avant que l'option
+   * ne reçoive le clic, et le choix était perdu.
+   *
+   * Un clic fait DANS un tel menu ne concerne pas `document` : on
+   * l'arrête avant lui, et on le rejoue sur sa cible réelle sans
+   * franchir la frontière du Shadow DOM (`composed: false`), où React
+   * le traite normalement. Écarté : corriger PatternFly ou KIE
+   * (interdit), sortir l'éditeur du Shadow DOM (l'isolation est un
+   * engagement du composant).
+   */
+  #keepMenuClickInside = (event: MouseEvent): void => {
+    if (!event.isTrusted) {
+      return;
+    }
+    const target = event.composedPath()[0];
+    if (!(target instanceof Element) || target.getRootNode() !== this.#shadow
+      || !target.closest(SHADOW_MENU_SELECTOR)) {
+      return;
+    }
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    target.dispatchEvent(new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      composed: false,
+      clientX: event.clientX,
+      clientY: event.clientY,
+      screenX: event.screenX,
+      screenY: event.screenY,
+      button: event.button,
+      buttons: event.buttons,
+      detail: event.detail,
+      ctrlKey: event.ctrlKey,
+      shiftKey: event.shiftKey,
+      altKey: event.altKey,
+      metaKey: event.metaKey
+    }));
+  };
 
   disconnectedCallback(): void {
     this.#selectionObserver?.disconnect();
     this.#selectionObserver = null;
     this.#resizeObserver?.disconnect();
     this.#resizeObserver = null;
+    window.removeEventListener('click', this.#keepMenuClickInside, true);
     this.#root?.unmount();
     this.#root = null;
   }
