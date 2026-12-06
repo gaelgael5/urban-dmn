@@ -15,7 +15,10 @@ import {
   type SelectedElement,
   type AddReferencedNodeOptions,
   type DecisionEntry,
-  type SearchResult,
+  type CartographyObject,
+  type ObjectKey,
+  type ObjectMatch,
+  type SearchCandidate,
   type ElementProperties,
   type ElementPropertiesPatch,
   type ModelProperties,
@@ -67,16 +70,49 @@ import {
 } from '../export/types.ts';
 import { uuid } from '../ids.ts';
 
-/**
- * La nature rattachable (vocabulaire du contrat) d'une nature DMN,
- * ou null. `bkm` est le nom court du contrat ; le fichier dit
- * `businessKnowledgeModel`.
- */
 /** Casse et accents ignorés : « categorie » trouve « Catégorie client ». */
 function foldForSearch(value: string): string {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase().trim();
 }
+
+/**
+ * Ordre de search : libellé en collation française numérique (« V2 »
+ * avant « V10 »), puis clé pour départager deux libellés égaux — le
+ * même ordre que les autres composants urban-*.
+ */
+const SEARCH_COLLATOR = new Intl.Collator('fr', { numeric: true });
+function byLabelThenKey(a: ObjectMatch, b: ObjectMatch): number {
+  return SEARCH_COLLATOR.compare(a.libelle, b.libelle)
+    || (a.cle < b.cle ? -1 : a.cle > b.cle ? 1 : 0);
+}
+
+/**
+ * Copie profonde des propriétés de l'hôte : ni l'hôte qui modifie son
+ * objet, ni un délégué qui modifie son candidat, ne touchent ce que
+ * le composant garde. Repli sur une copie de surface pour des valeurs
+ * que structuredClone refuse (fonctions…) : la recherche ne doit pas
+ * échouer pour une donnée que le composant n'interprète pas.
+ */
+function copyOf(value: Record<string, unknown>): Record<string, unknown> {
+  try {
+    return structuredClone(value);
+  } catch {
+    return { ...value };
+  }
+}
+
+/** Un objet carto placé sur le schéma, tel que search le voit. */
+interface PlacedObject extends ObjectMatch {
+  /** Type porté par la référence du fichier. */
+  type?: string;
+}
+
+/**
+ * La nature rattachable (vocabulaire du contrat) d'une nature DMN,
+ * ou null. `bkm` est le nom court du contrat ; le fichier dit
+ * `businessKnowledgeModel`.
+ */
 
 function referencedKindOf(nature: string): ReferencedKind | null {
   switch (nature) {
@@ -218,6 +254,12 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   /** Incrémenté à chaque `setXml` réussi : la vue se cadre sur le dessin. */
   #fitKey = 0;
   #requestedSelection: { ids: readonly string[]; seq: number } | null = null;
+  /**
+   * Derniers objets donnés par l'hôte (`referencedObjects`,
+   * `refreshReferencedNames`), par clé : ce que le délégué search
+   * reçoit dans `objet`. Le composant ne les interprète pas.
+   */
+  #hostObjects = new Map<ObjectKey, HostObject>();
 
   constructor() {
     super();
@@ -286,6 +328,10 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
           refreshNames(model.definitions, options.referencedObjects);
         }
         this.#state = { kind: 'open', marshaller, model };
+        // les objets de l'hôte décrivent CE document : ceux du précédent
+        // ne doivent pas fuir dans les candidats de search
+        this.#hostObjects = new Map();
+        this.#rememberHostObjects(options?.referencedObjects ?? []);
         // les styles de trait, la sélection et la table ouverte
         // appartiennent au document précédent
         this.#strokeStyles = new Map();
@@ -481,57 +527,147 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
         aTable: d.expression?.__$$element === 'decisionTable'
       }));
   }
-  search(texte: string): SearchResult[] {
-    const definitions = this.#openState('search').model.definitions;
-    const wanted = foldForSearch(texte ?? '');
-    const out: SearchResult[] = [];
-    for (const element of definitions.drgElement ?? []) {
-      const label = String(element['@_name'] ?? '');
-      if (!foldForSearch(label).includes(wanted)) {
-        continue;
+  async search(texte: string): Promise<ObjectMatch[]> {
+    if (typeof texte !== 'string') {
+      throw new TypeError('search: texte must be a string.');
+    }
+    // aucun modèle : liste vide plutôt qu'aucun_modele — même contrat
+    // que les autres urban-*, et une recherche n'est pas une écriture
+    if (this.#state.kind !== 'open') {
+      return [];
+    }
+    // tout est calculé AVANT d'appeler le délégué : candidats et
+    // libellés sont ceux du moment de l'appel, même si le modèle change
+    // pendant qu'il travaille
+    const placed = this.#placedObjects(this.#state.model.definitions);
+    const wanted = foldForSearch(texte);
+    const starting: PlacedObject[] = [];
+    const containing: PlacedObject[] = [];
+    const others: PlacedObject[] = [];
+    for (const object of placed) {
+      const label = foldForSearch(object.libelle);
+      (label.startsWith(wanted) ? starting
+        : label.includes(wanted) ? containing : others).push(object);
+    }
+    const found = [ ...starting.sort(byLabelThenKey),
+      ...containing.sort(byLabelThenKey) ];
+    const delegates = this.#delegates;
+    if (!delegates.search) {
+      return found.map(({ cle, libelle }) => ({ cle, libelle }));
+    }
+    const candidats: SearchCandidate[] = [
+      ...found.map((o) => this.#candidate(o, true)),
+      ...others.sort(byLabelThenKey).map((o) => this.#candidate(o, false))
+    ];
+    // un rejet (ou une exception) du délégué traverse tel quel : le
+    // composant n'invente pas une réponse à sa place
+    const keys: unknown = await delegates.search(texte, candidats);
+    if (!Array.isArray(keys) || keys.some((k) => typeof k !== 'string')) {
+      throw new TypeError(
+        'The search delegate must return an array of object keys (strings).');
+    }
+    const labels = new Map(placed.map((o) => [ o.cle, o.libelle ]));
+    const out: ObjectMatch[] = [];
+    const seen = new Set<string>();
+    for (const cle of keys as string[]) {
+      const libelle = labels.get(cle);
+      // clé inconnue ignorée, doublon ignoré (la première place compte)
+      if (libelle !== undefined && !seen.has(cle)) {
+        seen.add(cle);
+        out.push({ cle, libelle });
       }
-      const slug = referenceOf(definitions, element)?.cle;
-      out.push(slug === undefined
-        ? { label, elementId: element['@_id'] }
-        : { slug, label, elementId: element['@_id'] });
     }
     return out;
   }
 
-  select(slugOrId: string): void {
-    const operation = 'select';
-    const definitions = this.#openState(operation).model.definitions;
-    const elements = definitions.drgElement ?? [];
-    // le slug carto d'abord (choix produit) : c'est l'identifiant que
-    // l'hôte manipule ; l'id DMN n'est qu'un repli pour les éléments
-    // non rattachés. Un même objet carto peut être posé plusieurs fois :
-    // on les sélectionne tous plutôt que d'en choisir un arbitrairement.
-    let ids = elements
-      .filter((e) => referenceOf(definitions, e)?.cle === slugOrId)
-      .map((e) => String(e['@_id']));
-    if (ids.length === 0) {
-      ids = elements.some((e) => e['@_id'] === slugOrId) ? [ slugOrId ] : [];
+  /**
+   * Les objets carto placés sur le schéma, un par clé, dans l'ordre des
+   * formes : la première forme d'un objet posé plusieurs fois donne son
+   * libellé. Un élément non rattaché n'a pas de clé carto : il n'est
+   * pas un objet pour search (choix du 6 décembre 2026, alignement sur
+   * le contrat des autres urban-*).
+   */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  #placedObjects(definitions: any): PlacedObject[] {
+    const byId = new Map<string, unknown>((definitions.drgElement ?? [])
+      .map((e: { '@_id': unknown }) => [ String(e['@_id']), e ]));
+    const out: PlacedObject[] = [];
+    const seen = new Set<string>();
+    for (const node of readDiagram(definitions).nodes) {
+      const element = byId.get(node.id);
+      const ref = element ? referenceOf(definitions, element) : undefined;
+      if (!ref || seen.has(ref.cle)) {
+        continue;
+      }
+      seen.add(ref.cle);
+      const name = String((element as Record<string, unknown>)['@_name'] ?? '');
+      out.push({ cle: ref.cle, libelle: name || ref.cle,
+        ...(ref.type !== undefined ? { type: ref.type } : {}) });
     }
-    if (ids.length === 0) {
-      throw this.#fail('element_inconnu',
-        'No DMN element with slug or id ' + slugOrId + '.', operation);
+    return out;
+  }
+
+  #candidate(object: PlacedObject, trouve: boolean): SearchCandidate {
+    const host = this.#hostObjects.get(object.cle);
+    const type = host?.type ?? object.type;
+    const objet: CartographyObject = {
+      cle: object.cle,
+      ...(type !== undefined ? { type } : {}),
+      nom: host?.nom ?? object.libelle,
+      ...(host?.proprietes !== undefined
+        ? { proprietes: copyOf(host.proprietes) } : {})
+    };
+    return { cle: object.cle, libelle: object.libelle, trouve, objet };
+  }
+
+  #rememberHostObjects(objects: ReadonlyArray<HostObject>): void {
+    for (const object of objects) {
+      if (object && typeof object.cle === 'string') {
+        // copie : l'hôte qui modifie son objet après coup doit repasser
+        // par refreshReferencedNames pour que le composant le voie
+        this.#hostObjects.set(object.cle, {
+          ...object,
+          ...(object.proprietes !== undefined
+            ? { proprietes: copyOf(object.proprietes) } : {})
+        });
+      }
     }
-    const drawn = new Set(readDiagram(definitions).nodes.map((n) => n.id));
-    const selectable = ids.filter((id) => drawn.has(id));
-    if (selectable.length === 0) {
-      throw this.#fail('element_sans_forme',
-        'Element ' + slugOrId + ' has no shape in the diagram.', operation);
+  }
+
+  select(cle: ObjectKey): boolean {
+    if (this.#state.kind !== 'open' || typeof cle !== 'string') {
+      return false;
+    }
+    const definitions = this.#state.model.definitions;
+    const byId = new Map<string, unknown>((definitions.drgElement ?? [])
+      .map((e: { '@_id': unknown }) => [ String(e['@_id']), e ]));
+    // toutes les formes de l'objet : un objet posé plusieurs fois est
+    // sélectionné partout plutôt qu'à une place choisie arbitrairement
+    const ids = readDiagram(definitions).nodes
+      .filter((n) => {
+        const element = byId.get(n.id);
+        return element !== undefined && referenceOf(definitions, element)?.cle === cle;
+      })
+      .map((n) => n.id);
+    if (ids.length === 0) {
+      return false;
+    }
+    // le schéma est la seule vue qui place des objets : la table
+    // ouverte se referme (urban-dmn-view part, comme au retour à la main)
+    if (this.#openedNodeId !== undefined) {
+      this.closeDecisionTable();
     }
     this.#requestedSelection = {
-      ids: selectable,
+      ids,
       seq: (this.#requestedSelection?.seq ?? 0) + 1
     };
     // appliquée ici et pas seulement par la vue : `selection` et
     // l'événement sont à jour dès le retour de select(), même avant le
     // rendu ; la vue renverra les mêmes ids, dédoublonnés par
     // #onSelectionChange (un seul événement)
-    this.#onSelectionChange(selectable);
+    this.#onSelectionChange(ids);
     this.#render();
+    return true;
   }
 
 
@@ -833,6 +969,9 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   refreshReferencedNames(objects: ReadonlyArray<HostObject>): number {
     this.#assertWritable('refreshReferencedNames');
     const state = this.#openState('refreshReferencedNames');
+    // retenus même quand aucun nom ne change : les propriétés, elles,
+    // ont pu changer, et le délégué search doit les voir
+    this.#rememberHostObjects(objects);
     const probe = structuredClone(state.model);
     if (refreshNames(probe.definitions, objects) === 0) {
       return 0;

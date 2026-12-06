@@ -1,8 +1,10 @@
-# Contrat du composant `<urban-dmn>` — v2
+# Contrat du composant `<urban-dmn>` — v3
 
 Ce document **fige** la surface publique du composant à partir de la
-version **1.0.0** — l'éditeur maison, qui remplace l'éditeur Apache
-KIE des versions 0.x (ruptures listées dans `CHANGELOG.md`). Il fait
+version **2.0.0** — l'éditeur maison de la 1.0.0 (qui remplaçait
+l'éditeur Apache KIE des versions 0.x), avec `search` et `select`
+alignés sur les autres composants urban-* (ruptures listées dans
+`CHANGELOG.md`). Il fait
 foi :
 
 - **ce qui figure ici est le contrat** : le modifier de façon
@@ -20,8 +22,8 @@ document. En cas de doute, la description donnée ici l'emporte.
 
 | Changement | Version |
 |---|---|
-| Correctif sans effet sur la surface | patch (1.0.**x**) |
-| Ajout : méthode, propriété, événement, code d'erreur, champ de `detail`, variable CSS, délégué facultatif | mineure (1.**x**.0) |
+| Correctif sans effet sur la surface | patch (2.0.**x**) |
+| Ajout : méthode, propriété, événement, code d'erreur, champ de `detail`, variable CSS, délégué facultatif | mineure (2.**x**.0) |
 | Suppression ou renommage de l'un d'eux, changement de type, de sens ou de moment d'émission, nouveau délégué obligatoire | **majeure** (**x**.0.0) |
 
 Chaque version est consignée dans `CHANGELOG.md`, et une rupture y
@@ -56,7 +58,7 @@ déclaration préalable (aucun `process` à déclarer) — gardé en CI par
 | `UrbanDmnError`, type `UrbanDmnErrorCode`, type `ErrorDetail` | erreurs typées |
 | `exportDmn(xml, requête)` | export sans élément, depuis un XML DMN (voir « Exports ») |
 | `ExportError`, types `ExportCapabilities`, `ExportFormat`, `ExportOptionSpec`, `ExportRequest`, `ExportResult`, `ExportWarning`, `ExportErrorCode` | exports, formes du standard urban-* |
-| types `UrbanDmnApi`, `UrbanDmnDelegates`, `AttachContext`, `HostObjectRef`, `HostObject`, `ObjectKey`, `ReferencedKind`, `AddReferencedNodeOptions`, `SetXmlOptions`, `UrbanDmnNodeStyle`, `UrbanDmnSummary`, `ReferenceEntry`, `SelectedElement`, `ViewDetail`, `DecisionEntry`, `SearchResult`, `ElementProperties`, `ElementPropertiesPatch`, `ElementPropertyName`, `ModelProperties`, `ModelPropertiesPatch`, `PropertyChoices` | formes échangées |
+| types `UrbanDmnApi`, `UrbanDmnDelegates`, `AttachContext`, `HostObjectRef`, `HostObject`, `ObjectKey`, `CartographyObject`, `ObjectMatch`, `SearchCandidate`, `ReferencedKind`, `AddReferencedNodeOptions`, `SetXmlOptions`, `UrbanDmnNodeStyle`, `UrbanDmnSummary`, `ReferenceEntry`, `SelectedElement`, `ViewDetail`, `DecisionEntry`, `ElementProperties`, `ElementPropertiesPatch`, `ElementPropertyName`, `ModelProperties`, `ModelPropertiesPatch`, `PropertyChoices` | formes échangées |
 
 ## Attributs HTML
 
@@ -85,12 +87,12 @@ l'appelant avale l'exception.
 
 | Méthode | Rend | Codes d'erreur possibles |
 |---|---|---|
-| `setXml(xml, options?)` | `void` — **ne lève jamais** : un document illisible s'affiche en message dans le composant, émet l'événement et renseigne `lastError` / `lastErrorCode`. Accepte DMN 1.0 → 1.6, mis à niveau en mémoire. `options.referencedObjects` renomme les éléments rattachés. La vue du schéma est **cadrée sur tout le dessin** (zoom ≤ 100 %), sans `urban-dmn-change` ; un élément caché au moment du `setXml` est cadré quand il devient visible | `document_vide`, `xml_invalide` (par événement) |
+| `setXml(xml, options?)` | `void` — **ne lève jamais** : un document illisible s'affiche en message dans le composant, émet l'événement et renseigne `lastError` / `lastErrorCode`. Accepte DMN 1.0 → 1.6, mis à niveau en mémoire. `options.referencedObjects` renomme les éléments rattachés ; ces objets (`proprietes` comprises) remplacent ceux du document précédent pour le délégué `search`. La vue du schéma est **cadrée sur tout le dessin** (zoom ≤ 100 %), sans `urban-dmn-change` ; un élément caché au moment du `setXml` est cadré quand il devient visible | `document_vide`, `xml_invalide` (par événement) |
 | `getXml()` | `string` — DMN 1.6, DMNDI compris | `aucun_modele` |
 | `addReferencedNode(options)` | `string` — id de l'élément créé, rattaché à l'objet hôte : `options.kind` (`ReferencedKind`) vaut `inputData` (défaut), `knowledgeSource`, `decision` ou `bkm` ; une Decision ou un BKM naît comme depuis la palette, sans expression (l'utilisateur la choisit en l'ouvrant). Sans `options.position`, posée au centre de la partie visible du schéma ((80, 80) si le schéma n'est pas affiché) | `lecture_seule`, `aucun_modele` |
 | `setElementReference(elementId, objet)` | `void` — pose ou remplace la référence d'une Input Data, Knowledge Source, Decision ou BKM existante ; renomme si `objet.nom` | `lecture_seule`, `aucun_modele`, `element_inconnu`, `element_non_rattachable` |
 | `references()` | `ReferenceEntry[]` | `aucun_modele` |
-| `refreshReferencedNames(objets)` | `number` — éléments renommés | `lecture_seule`, `aucun_modele` |
+| `refreshReferencedNames(objets)` | `number` — éléments renommés ; les objets donnés (`proprietes` comprises) sont retenus pour le délégué `search`, même quand aucun nom ne change | `lecture_seule`, `aucun_modele` |
 | `setNodeStyle(elementId, style)` | `void` — couleurs écrites dans le DMNDI (elles voyagent dans le fichier) ; `traitStyle` est une présentation locale | `lecture_seule`, `aucun_modele`, `element_inconnu`, `element_sans_forme` |
 | `getNodeStyle(elementId)` | `UrbanDmnNodeStyle` | `aucun_modele`, `element_inconnu`, `element_sans_forme` |
 | `fit()` | `void` — recentre le schéma au milieu de la vue et ajuste le zoom pour que tout le dessin soit visible et lisible : un petit dessin est agrandi jusqu'à 200 %, un grand réduit jusqu'à 10 % ; même effet que le bouton « Tout afficher » ; sans effet quand la table est affichée ou le schéma vide | `aucun_modele` |
@@ -99,8 +101,8 @@ l'appelant avale l'exception.
 | `openDecisionTable(nodeId?)` | `Promise<string>` — id de la décision ouverte (par défaut : la première, de préférence à table de décision) ; se résout table affichée | `aucun_modele`, `aucune_decision`, `element_inconnu` |
 | `closeDecisionTable()` | `void` — retour au schéma ; sans effet si le schéma est affiché | — |
 | `decisions()` | `DecisionEntry[]` — `{ elementId, nom, aTable }` de chaque décision du modèle courant, dans l'ordre du modèle, dessinée ou non ; `elementId` va tel quel à `openDecisionTable` | `aucun_modele` |
-| `search(texte)` | `SearchResult[]` — `{ slug?, label, elementId }` de chaque élément du schéma (décision, donnée d'entrée, BKM, source de connaissance, service de décision) dont le nom contient `texte`, casse et accents ignorés, dans l'ordre du modèle, dessiné ou non ; `texte` vide : tous. `slug` = clé de l'objet carto rattaché (`urban:reference cle`), **absent** si l'élément n'est pas rattaché. Lecture seule : ni modification, ni événement | `aucun_modele` |
-| `select(slugOrId)` | `void` — sélectionne sur le schéma les éléments rattachés à l'objet carto `slugOrId` (tous, s'il est posé plusieurs fois), sinon l'élément d'id `slugOrId` ; remplace la sélection et émet `urban-dmn-selection` si elle change. Ni le modèle, ni le zoom, ni la position de la vue ne changent ; permis en lecture seule ; `selection` est à jour dès le retour | `aucun_modele`, `element_inconnu`, `element_sans_forme` (élément non dessiné) |
+| `search(texte)` | `Promise<ObjectMatch[]>` — `{ cle, libelle }` de chaque **objet carto placé** sur le schéma (élément dessiné qui porte une `urban:reference`) dont le libellé contient `texte`, casse et accents ignorés. Le libellé est le nom dessiné, ou la clé pour un élément sans nom ; un objet posé plusieurs fois n'apparaît qu'une fois (sa première forme donne le libellé). Sont exclus : les éléments non rattachés, non dessinés, les annotations et les liens. Ordre : d'abord les libellés qui **commencent** par `texte`, puis les autres ; dans chaque groupe, libellé (collation `fr`, numérique : « V2 » avant « V10 ») puis clé. `texte` vide : tous les objets placés ; aucun modèle ouvert : `[]`. Avec le délégué `search`, c'est lui qui décide (voir « Délégués »). Lecture seule : ni modification, ni événement | rejet `TypeError` si `texte` n'est pas une chaîne ; rejet du délégué propagé |
+| `select(cle)` | `boolean` — sélectionne **toutes les formes** de l'objet carto `cle` sur le schéma (le schéma est la seule vue qui place des objets : une table ouverte se referme d'abord, avec `urban-dmn-view`), remplace la sélection et émet `urban-dmn-selection` si elle change, comme un clic ; `selection` est à jour dès le retour. Amène la sélection dans l'écran **sans changer le zoom** (la vue ne bouge pas si elle y est déjà). Rend `false`, sans rien changer, quand aucune forme ne porte cette clé (objet inconnu, non dessiné, ou id d'élément non rattaché) ou qu'aucun modèle n'est ouvert. Le modèle ne change pas ; permis en lecture seule | — |
 | `getElementProperties(elementId)` | `ElementProperties` — voir « Propriétés des éléments et du modèle » | `aucun_modele`, `element_inconnu` |
 | `setElementProperties(elementId, patch)` | `boolean` — écriture partielle (`ElementPropertiesPatch`) ; `true` si le modèle a changé (un `urban-dmn-change`), `false` sinon (aucun événement) | `lecture_seule`, `aucun_modele`, `element_inconnu`, `propriete_inconnue`, `valeur_invalide` |
 | `getModelProperties()` | `ModelProperties` | `aucun_modele` |
@@ -172,9 +174,11 @@ si l'élément est rattaché. La référence se pose par
   fichier) ; le nom ne peut pas être vide.
 - `typeDonnee` doit être l'un des `getPropertyChoices().typesDeDonnee`
   (types FEEL de base, puis types du modèle) ou vide.
-- **Renommer** fait comme un renommage dans l'éditeur : variable,
-  libellé de l'expression, et **expressions FEEL qui citent
-  l'élément** mises à jour.
+- **Renommer** fait comme un renommage dans l'éditeur : variable et
+  libellé de l'expression suivent ; les colonnes de table dont
+  l'expression d'entrée est exactement l'ancien nom aussi. Les autres
+  expressions qui citent l'élément **ne sont pas réécrites** : ce sont
+  des textes libres qui décrivent (voir CHANGELOG 1.0.0).
 - `ModelProperties` : `nom`, `description`, `langageExpression`
   (l'URI écrite dans le fichier, absente si le fichier ne dit rien —
   la norme vaut alors FEEL), `langageExpressionLibelle` (« FEEL »,
@@ -258,6 +262,46 @@ il le lui demande.
 | `resolveObjectName({ cle, type })` | un nœud rattaché est créé sans nom | le nom affiché, ou `undefined` (repli : la clé) |
 | `resolveNodeStyle({ cle, type, kind })` | un nœud rattaché est créé sans style | le style de naissance, ou `undefined` (apparence d'origine) |
 | `attach({ elementId, kind, reference? })` | l'utilisateur active la commande « Rattacher » sur une Input Data, Knowledge Source, Decision ou BKM sélectionnée (`kind` : `ReferencedKind`) | l'objet choisi (`HostObject`, éventuellement par promesse), ou `null` pour ne rien changer. La commande n'existe que si ce délégué est fourni, et jamais en lecture seule. Un rejet du délégué est traité comme une annulation (c'est à l'hôte d'en informer l'utilisateur) |
+| `search(texte, candidats)` | `search(texte)` est appelé avec un modèle ouvert — une fois par appel | les clés à garder (`ObjectKey[]`, éventuellement par promesse), dans l'ordre voulu (voir ci-dessous) |
+
+### Délégué `search`
+
+Le composant ne cherche que sur le libellé ; l'hôte peut reprendre la
+main pour filtrer sur ce que le composant ne connaît pas (propriétés
+des objets, objets reliés dans son propre catalogue…). Même contrat
+que les autres composants urban-*.
+
+- **Absent** : `search` fait tout lui-même (voir « Méthodes »).
+- **Présent** : appelé **une fois** par `search(texte)`, avec **tous**
+  les objets placés (`SearchCandidate[]`), pas seulement ceux trouvés.
+  Aucun modèle ouvert : il n'est pas appelé, et `search` rend `[]`.
+- **Candidats** : `{ cle, libelle, trouve, objet }`. `trouve` est le
+  verdict du composant (le libellé contient le texte ; `true` pour
+  tous si le texte est vide). Ordre : d'abord les `trouve: true`, dans
+  l'ordre que `search` rendrait seul, puis les autres par libellé
+  puis clé — `candidats.filter((c) => c.trouve).map((c) => c.cle)`
+  redonne exactement le résultat par défaut.
+- **`objet`** (`CartographyObject`) : `{ cle, type?, nom?, proprietes? }`,
+  ce que le composant sait de l'objet — la référence du fichier, et
+  les derniers `HostObject` donnés pour cette clé par `setXml`
+  (`referencedObjects`) ou `refreshReferencedNames`, `proprietes`
+  comprises. Les liens DMN ne sont pas des objets carto : aucun
+  candidat ne porte `source` / `cible`. Pour suivre des relations,
+  l'hôte part de la clé dans son propre catalogue. C'est une copie :
+  la modifier ne change rien.
+- **Réponse** : la liste des clés à garder, dans l'ordre voulu ;
+  `search` rend les `{ cle, libelle }` dans cet ordre. Une clé qui ne
+  désigne aucun objet placé est ignorée ; un doublon ne compte qu'une
+  fois (la première place compte).
+- **Erreurs** : si le délégué rejette (ou lève), `search` rejette avec
+  la même erreur. S'il rend autre chose qu'un tableau de chaînes,
+  `search` rejette avec un `TypeError` qui nomme le délégué `search`.
+  Le composant n'invente jamais la réponse.
+- Candidats et libellés sont ceux **du moment de l'appel** : une
+  modification pendant que le délégué travaille ne change pas le
+  résultat. Toujours en lecture seule : ni modification, ni
+  événement. `select(cle)` n'est pas concerné.
+
 
 ## Format de fichier : la référence hôte
 

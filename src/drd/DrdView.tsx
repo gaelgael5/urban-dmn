@@ -360,12 +360,47 @@ function Flow(props: DrdViewProps) {
   // avant que la vue ne soit montée (le rendu React est asynchrone) ;
   // déclaré APRÈS l'effacement ci-dessus pour s'appliquer au montage
   const requested = props.requestedSelection;
+  // la sélection demandée est amenée dans l'écran (contrat de select) ;
+  // tenu à part car la vue peut ne pas avoir encore de taille (montage,
+  // table ouverte qui masque le schéma) : on attend qu'elle en ait une
+  const reveal = React.useRef<readonly string[] | null>(null);
   React.useEffect(() => {
     if (requested) {
       setSelectedNodes(new Set(requested.ids));
       setSelectedEdges(new Set());
+      reveal.current = requested.ids;
     }
   }, [ requested ]);
+  const viewWidth = useStore((s) => s.width);
+  const viewHeight = useStore((s) => s.height);
+  React.useEffect(() => {
+    const ids = reveal.current;
+    if (!ids || viewWidth === 0 || viewHeight === 0) {
+      return;
+    }
+    reveal.current = null;
+    const targets = data.nodes.filter((n) => ids.includes(n.id));
+    if (targets.length === 0) {
+      return;
+    }
+    const left = Math.min(...targets.map((n) => n.x));
+    const top = Math.min(...targets.map((n) => n.y));
+    const right = Math.max(...targets.map((n) => n.x + n.width));
+    const bottom = Math.max(...targets.map((n) => n.y + n.height));
+    const { x, y, zoom } = flow.getViewport();
+    // déjà entièrement visible : on ne bouge pas la vue (l'utilisateur
+    // garde ses repères) ; sinon on centre, au MÊME zoom — select ne
+    // doit pas changer l'échelle choisie par l'utilisateur
+    if (left >= -x / zoom && top >= -y / zoom
+      && right <= (viewWidth - x) / zoom && bottom <= (viewHeight - y) / zoom) {
+      return;
+    }
+    flow.setViewport({
+      x: viewWidth / 2 - ((left + right) / 2) * zoom,
+      y: viewHeight / 2 - ((top + bottom) / 2) * zoom,
+      zoom
+    });
+  }, [ requested, viewWidth, viewHeight, data, flow ]);
   React.useEffect(() => {
     // le modèle est revenu (avec le résultat du geste, ou un autre
     // document) : la surcouche n'a plus lieu d'être
