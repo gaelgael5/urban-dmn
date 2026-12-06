@@ -240,6 +240,10 @@ editor.delegates = {
 editor.addReferencedNode({ cle: "OBJ-42", type: "business-object",
                            position: { x: 640, y: 260 } });
 
+// rattacher après coup un élément existant : Input Data, Knowledge
+// Source, Decision ou BKM (sinon UrbanDmnError element_non_rattachable)
+editor.setElementReference("_remise", { cle: "REG-7", nom: "Remise fidélité" });
+
 // à l'ouverture, l'hôte remet les noms à jour
 editor.setXml(xml, { referencedObjects: [
   { cle: "OBJ-42", nom: "Score de risque client" }

@@ -100,6 +100,27 @@ describe('Decision et BKM rattachables', () => {
     expect(element.references().map((r) => r.cle).sort()).toEqual([ 'B-1', 'D-1' ]);
   });
 
+  it('test_setelementreference_natures_admises_les_quatre_seulement', async () => {
+    // ticket 7a75542e : le contrat dit exactement ce que fait le code
+    await monter(proprietes, '_remise');
+    for (const id of [ '_montant', '_politique', '_remise', '_bareme' ]) {
+      element.setElementReference(id, { cle: 'OBJ' + id });
+    }
+    expect(element.references().map((r) => r.elementId).sort())
+      .toEqual([ '_bareme', '_montant', '_politique', '_remise' ]);
+    const xml = element.getXml();
+    for (const id of [ '_service', '_note' ]) {
+      let code = null;
+      try {
+        element.setElementReference(id, { cle: 'X' });
+      } catch (e) {
+        code = e.code;
+      }
+      expect(code, id).toBe('element_non_rattachable');
+    }
+    expect(element.getXml()).toBe(xml);
+  });
+
   it('test_rouvert_decision_et_bkm_gardent_leur_reference_et_sont_renommes', async () => {
     await monter(proprietes, '_remise');
     element.setElementReference('_remise', { cle: 'D-1' });
