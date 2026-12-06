@@ -4,7 +4,7 @@ Politique de version : semver, sur la surface décrite par
 [`docs/contrat.md`](docs/contrat.md) — une rupture de ce contrat
 impose une version majeure et est annoncée ici.
 
-## 1.0.0 — non publiée
+## 1.0.0 — 6 décembre 2026
 
 **L'éditeur est maintenant celui du composant**, et non plus l'éditeur
 DMN d'Apache KIE : le schéma des exigences (DRD) et la table de
