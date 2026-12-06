@@ -94,6 +94,35 @@ export function wire(mod, { fixturesBase = './' } = {}) {
     outils.appendChild(bouton);
   }
 
+  /* ---- recherche : search(texte), puis select(cle) au clic ---- */
+
+  const recherche = document.getElementById('recherche');
+  const resultats = document.getElementById('resultats-recherche');
+  // numéro de recherche : search est asynchrone, une réponse arrivée
+  // après une frappe plus récente ne doit pas écraser la liste
+  let derniereRecherche = 0;
+  const chercher = async () => {
+    const numero = ++derniereRecherche;
+    const trouves = recherche.value.trim() === ''
+      ? [] : await principal.search(recherche.value);
+    if (numero !== derniereRecherche) {
+      return;
+    }
+    resultats.replaceChildren(...trouves.map(({ cle, libelle }) => {
+      const bouton = document.createElement('button');
+      bouton.className = 'objet-hote';
+      bouton.textContent = libelle;
+      const detail = document.createElement('small');
+      detail.textContent = cle;
+      bouton.appendChild(detail);
+      bouton.addEventListener('click', () => principal.select(cle));
+      return bouton;
+    }));
+  };
+  recherche.addEventListener('input', () => void chercher());
+  // le modèle change (renommage, rattachement) : la liste suit
+  principal.addEventListener('urban-dmn-change', () => void chercher());
+
   /* ---- sélection : la property grid, c'est l'hôte ---- */
 
   const selectionInfo = document.getElementById('selection-info');

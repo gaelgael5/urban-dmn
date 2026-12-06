@@ -4,7 +4,47 @@ Politique de version : semver, sur la surface décrite par
 [`docs/contrat.md`](docs/contrat.md) — une rupture de ce contrat
 impose une version majeure et est annoncée ici.
 
-## 2.0.0 — non publiée
+## 3.0.0 — non publiée
+
+**`search` et `select` acceptent aussi les éléments non rattachés** à
+un objet carto. La 2.0.0 ne cherchait que les éléments rattachés, sur
+une lecture inexacte du contrat des autres urban-* : urban-bpmn
+cherche bien ses éléments non rattachés. Décision de Gael du
+6 décembre 2026 : on cherche un élément du schéma par son nom, et le
+rattachement est une information en plus, pas une condition pour être
+trouvé. La 1.0.0 les acceptait déjà : la 2.0.0 était une régression.
+
+### Ruptures — ce que l'hôte doit faire
+
+- **`ObjectMatch.cle` n'est plus toujours une clé d'objet carto** :
+  pour un élément non rattaché, c'est son **id DMN** (règle
+  d'urban-bpmn). → Un hôte qui cherchait la clé dans son catalogue
+  doit s'attendre à ne pas la trouver ; avec le délégué, lire
+  `SearchCandidate.rattache`.
+- **`search` rend plus de résultats** : tous les éléments dessinés
+  (décision, donnée d'entrée, BKM, source de connaissance, service de
+  décision), rattachés ou non. Un schéma où tout est rattaché rend
+  exactement les résultats de la 2.0.0. → Rien à faire, sauf si l'hôte
+  comptait n'avoir que des objets carto.
+- **Le délégué `search` reçoit aussi les éléments non rattachés**, et
+  peut rendre leurs ids. → Filtrer sur `rattache` si l'hôte ne veut
+  que ses objets.
+
+### Ajouts
+
+- **`SearchCandidate.rattache`** : `true` si l'élément porte une
+  `urban:reference` (`cle` = clé de l'objet carto), `false` si `cle`
+  est l'id DMN. Distingue un élément rattaché sans `type` d'un élément
+  non rattaché.
+- **`select(cle)` accepte un id DMN** : d'abord les formes des
+  éléments rattachés à l'objet carto `cle` (inchangé), sinon celles de
+  l'élément dont l'id est `cle`, rattaché ou non.
+- **Collision** : si l'id d'un élément non rattaché est la clé d'un
+  objet carto placé, l'objet l'emporte (une seule entrée dans
+  `search`, `select` sélectionne l'objet) ; l'élément n'est alors pas
+  désignable.
+
+## 2.0.0 — 6 décembre 2026
 
 **`search` et `select` prennent le contrat des autres composants
 urban-*** (urban-archimate, urban-bpmn…) : mêmes noms, mêmes formes,

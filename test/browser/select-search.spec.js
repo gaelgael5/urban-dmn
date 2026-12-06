@@ -1,8 +1,9 @@
 /**
- * search(texte), son délégué, et select(cle) : retrouver un objet
- * carto placé sur le schéma (élément rattaché par urban:reference) par
- * son libellé — ou laisser l'hôte décider —, puis le sélectionner par
- * sa clé. Contrat partagé avec les autres composants urban-*.
+ * search(texte), son délégué, et select(cle) : retrouver un élément
+ * dessiné sur le schéma par son libellé — ou laisser l'hôte décider —,
+ * puis le sélectionner par sa clé : celle de l'objet carto s'il est
+ * rattaché (urban:reference), sinon son id DMN. Contrat partagé avec
+ * les autres composants urban-*.
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -39,7 +40,7 @@ const dmn = (body, shapes) => `<?xml version="1.0" encoding="UTF-8"?>
 </definitions>`;
 
 // _i1 et _i2 portent le même objet carto (_i1 dessiné d'abord : il
-// donne le libellé) ; _k1 n'est rattaché à rien ; _d2 est rattaché mais
+// donne le libellé) ; _k1 n'est rattaché à rien (clé = son id) ; _d2 est rattaché mais
 // pas dessiné ; _n1 est rattaché sans nom ; V2 / V10 vérifient l'ordre
 // numérique, DBL-A / DBL-B le départage par la clé ; l'annotation
 // contient « Remise » sans être un objet
@@ -69,6 +70,7 @@ const TOUS = [
   { cle: 'DBL-A', libelle: 'Doublon' },
   { cle: 'DBL-B', libelle: 'Doublon' },
   { cle: 'OBJ-SANS-NOM', libelle: 'OBJ-SANS-NOM' },
+  { cle: '_k1', libelle: 'Politique client' },
   { cle: 'REG-1', libelle: 'Remise accordée' }
 ];
 
@@ -131,11 +133,13 @@ describe('search(texte) sans délégué', () => {
   it('test_search_prefixe_avant_contient_puis_ordre_fr_numerique', async () => {
     await ouvrir();
     // « Client V2 », « Client V10 » commencent par le texte (V2 avant
-    // V10 : collation numérique) ; « Catégorie client » le contient
+    // V10 : collation numérique) ; « Catégorie client » et « Politique
+    // client » (non rattaché : clé = id) le contiennent
     expect(await element.search('client')).toEqual([
       { cle: 'V2', libelle: 'Client V2' },
       { cle: 'V10', libelle: 'Client V10' },
-      { cle: 'OBJ-CLIENT', libelle: 'Catégorie client' }
+      { cle: 'OBJ-CLIENT', libelle: 'Catégorie client' },
+      { cle: '_k1', libelle: 'Politique client' }
     ]);
   });
 
@@ -154,8 +158,8 @@ describe('search(texte) sans délégué', () => {
 
   it('test_search_vide_tous_les_objets_places_une_fois_chacun', async () => {
     await ouvrir();
-    // OBJ-CLIENT une seule fois, libellé de sa première forme ; ni
-    // l'élément non rattaché, ni le non dessiné, ni l'annotation
+    // OBJ-CLIENT une seule fois, libellé de sa première forme ; le non
+    // rattaché par son id ; ni le non dessiné, ni l'annotation
     expect(await element.search('')).toEqual(TOUS);
     expect(await element.search('zzz')).toEqual([]);
   });
@@ -213,14 +217,15 @@ describe('délégué search', () => {
     expect(texte).toBe('client');
     // trouvés d'abord, dans l'ordre par défaut ; puis les autres par
     // libellé puis clé
-    expect(candidats.map((c) => [ c.cle, c.libelle, c.trouve ])).toEqual([
-      [ 'V2', 'Client V2', true ],
-      [ 'V10', 'Client V10', true ],
-      [ 'OBJ-CLIENT', 'Catégorie client', true ],
-      [ 'DBL-A', 'Doublon', false ],
-      [ 'DBL-B', 'Doublon', false ],
-      [ 'OBJ-SANS-NOM', 'OBJ-SANS-NOM', false ],
-      [ 'REG-1', 'Remise accordée', false ]
+    expect(candidats.map((c) => [ c.cle, c.libelle, c.trouve, c.rattache ])).toEqual([
+      [ 'V2', 'Client V2', true, true ],
+      [ 'V10', 'Client V10', true, true ],
+      [ 'OBJ-CLIENT', 'Catégorie client', true, true ],
+      [ '_k1', 'Politique client', true, false ],
+      [ 'DBL-A', 'Doublon', false, true ],
+      [ 'DBL-B', 'Doublon', false, true ],
+      [ 'OBJ-SANS-NOM', 'OBJ-SANS-NOM', false, true ],
+      [ 'REG-1', 'Remise accordée', false, true ]
     ]);
   });
 
@@ -255,7 +260,8 @@ describe('délégué search', () => {
   it('test_delegue_objet_porte_les_donnees_de_l_hote', async () => {
     await ouvrir(MODELE, SHAPES, { referencedObjects: [
       { cle: 'REG-1', nom: 'Remise accordée', type: 'regle',
-        proprietes: { responsable: 'X', niveaux: [ 1, 2 ] } }
+        proprietes: { responsable: 'X', niveaux: [ 1, 2 ] } },
+      { cle: '_k1', nom: 'Politique client', proprietes: { piege: true } }
     ] });
     let seen;
     element.delegates = { search: (_, candidats) => {
@@ -267,6 +273,9 @@ describe('délégué search', () => {
       nom: 'Remise accordée', proprietes: { responsable: 'X', niveaux: [ 1, 2 ] } });
     // sans donnée de l'hôte : ce que dit le fichier
     expect(seen.get('V2')).toEqual({ cle: 'V2', type: 't', nom: 'Client V2' });
+    // non rattaché : son id et son nom, rien de l'hôte (même si une
+    // clé de l'hôte coïncidait avec l'id)
+    expect(seen.get('_k1')).toEqual({ cle: '_k1', nom: 'Politique client' });
 
     // refreshReferencedNames met à jour les propriétés, même sans
     // changer de nom
@@ -315,11 +324,13 @@ describe('délégué search', () => {
 
   it('test_delegue_cles_inconnues_et_doublons_ignores', async () => {
     await ouvrir();
-    // HORS est rattaché mais non dessiné, _k1 est un id, pas une clé
+    // HORS est rattaché mais non dessiné ; _d1 est l'id d'un élément
+    // rattaché, dont la clé est REG-1 ; _k1 (non rattaché) est une clé
     element.delegates = { search: () =>
-      [ 'V2', 'INCONNU', 'HORS', '_k1', 'REG-1', 'V2', 'REG-1' ] };
+      [ 'V2', 'INCONNU', 'HORS', '_d1', '_k1', 'REG-1', 'V2', 'REG-1' ] };
     expect(await element.search('x')).toEqual([
       { cle: 'V2', libelle: 'Client V2' },
+      { cle: '_k1', libelle: 'Politique client' },
       { cle: 'REG-1', libelle: 'Remise accordée' }
     ]);
   });
@@ -451,8 +462,8 @@ describe('select(cle)', () => {
     await ouvrir();
     element.select('REG-1');
     events.selection = [];
-    // inconnu ; rattaché non dessiné ; id d'un élément non rattaché
-    for (const cle of [ 'NEXISTE-PAS', 'HORS', '_k1', '_d1', undefined ]) {
+    // inconnu ; rattaché non dessiné (par sa clé ou son id) ; non chaîne
+    for (const cle of [ 'NEXISTE-PAS', 'HORS', '_d2', undefined ]) {
       expect(element.select(cle)).toBe(false);
     }
     await wait(200);
@@ -520,5 +531,168 @@ describe('select(cle)', () => {
     await wait(500);
     expect(selectedInDom()).toEqual([]);
     expect(element.selection).toEqual([]);
+  });
+});
+
+/*
+ * Éléments non rattachés (ticket ce21a07f, 3.0.0) : le schéma d'essai
+ * du ticket, critère par critère.
+ */
+const ESSAI = (decisionId = 'd_elig') => dmn(`
+  <decision id="${ decisionId }" name="Éligibilité" />
+  <inputData id="i_age" name="Âge du client">${ ref('DON-AGE') }</inputData>
+  <inputData id="i_rev" name="Revenu" />
+  <businessKnowledgeModel id="b_calc" />`,
+`${ shape(decisionId, 0, 0) }${ shape('i_age', 250, 0) }${ shape('i_rev', 500, 0) }
+ ${ shape('b_calc', 0, 200) }`);
+
+describe('éléments non rattachés : search et select', () => {
+  const ESSAI_TOUS = [
+    { cle: 'DON-AGE', libelle: 'Âge du client' },
+    { cle: 'b_calc', libelle: 'b_calc' },
+    { cle: 'd_elig', libelle: 'Éligibilité' },
+    { cle: 'i_rev', libelle: 'Revenu' }
+  ];
+
+  it('test_search_vide_rend_rattaches_et_non_rattaches_ordonnes', async () => {
+    await ouvrir(ESSAI(), 4);
+    expect(await element.search('')).toEqual(ESSAI_TOUS);
+  });
+
+  it('test_search_non_rattache_cle_est_l_id_libelle_le_nom', async () => {
+    await ouvrir(ESSAI(), 4);
+    expect(await element.search('revenu')).toEqual([ { cle: 'i_rev', libelle: 'Revenu' } ]);
+    expect((await element.search('elig')).map((r) => r.cle)).toEqual([ 'd_elig' ]);
+    expect(await element.search('b_calc')).toEqual([ { cle: 'b_calc', libelle: 'b_calc' } ]);
+  });
+
+  it('test_select_id_non_rattache_selectionne_sans_reference', async () => {
+    await ouvrir(ESSAI(), 4);
+    let detail;
+    element.addEventListener('urban-dmn-selection', (e) => {
+      detail = e.detail.selection;
+    });
+    const zoom = transform()[2];
+    expect(element.select('i_rev')).toBe(true);
+    expect(detail).toHaveLength(1);
+    expect(detail[0].elementId).toBe('i_rev');
+    expect(detail[0].reference).toBeUndefined();
+    await until(() => selectedInDom().join() === 'i_rev');
+    expect(transform()[2]).toBe(zoom);
+  });
+
+  it('test_select_rattache_par_cle_ou_par_id', async () => {
+    await ouvrir(ESSAI(), 4);
+    expect(element.select('DON-AGE')).toBe(true);
+    expect(element.selection.map((s) => s.elementId)).toEqual([ 'i_age' ]);
+    expect(element.select('d_elig')).toBe(true);
+    expect(element.select('i_age')).toBe(true);
+    expect(element.selection.map((s) => s.elementId)).toEqual([ 'i_age' ]);
+    await until(() => selectedInDom().join() === 'i_age');
+  });
+
+  it('test_delegue_candidats_marques_rattache_et_cles_d_elements', async () => {
+    await ouvrir(ESSAI(), 4);
+    let seen;
+    element.delegates = { search: (_, candidats) => {
+      seen = candidats;
+      return [ 'i_rev', 'DON-AGE', 'inconnu', 'i_rev' ];
+    } };
+    expect(await element.search('')).toEqual([
+      { cle: 'i_rev', libelle: 'Revenu' },
+      { cle: 'DON-AGE', libelle: 'Âge du client' }
+    ]);
+    expect(seen.map((c) => [ c.cle, c.rattache ])).toEqual([
+      [ 'DON-AGE', true ], [ 'b_calc', false ], [ 'd_elig', false ], [ 'i_rev', false ]
+    ]);
+  });
+
+  it('test_rattache_sans_type_reste_marque_rattache', async () => {
+    const sansType = dmn(`
+      <inputData id="i1" name="Sans type"><extensionElements><urban:reference cle="OBJ-1" /></extensionElements></inputData>`,
+    shape('i1', 0, 0));
+    await ouvrir(sansType, 1);
+    let seen;
+    element.delegates = { search: (_, candidats) => {
+      seen = candidats;
+      return [];
+    } };
+    await element.search('');
+    expect(seen).toEqual([ { cle: 'OBJ-1', libelle: 'Sans type', trouve: true,
+      rattache: true, objet: { cle: 'OBJ-1', nom: 'Sans type' } } ]);
+  });
+
+  it('test_collision_id_egal_cle_carto_l_objet_l_emporte', async () => {
+    await ouvrir(ESSAI('DON-AGE'), 4);
+    const tous = await element.search('');
+    expect(tous.filter((r) => r.cle === 'DON-AGE'))
+      .toEqual([ { cle: 'DON-AGE', libelle: 'Âge du client' } ]);
+    expect(tous.map((r) => r.cle)).toEqual([ 'DON-AGE', 'b_calc', 'i_rev' ]);
+    expect(element.select('DON-AGE')).toBe(true);
+    expect(element.selection.map((s) => s.elementId)).toEqual([ 'i_age' ]);
+  });
+
+  it('test_apres_rattachement_la_cle_devient_celle_de_l_objet', async () => {
+    await ouvrir(ESSAI(), 4);
+    element.setElementReference('i_rev', { cle: 'DON-REV', type: 'donnee' });
+    const cles = (await element.search('')).map((r) => r.cle);
+    expect(cles).toContain('DON-REV');
+    expect(cles).not.toContain('i_rev');
+    expect(element.select('DON-REV')).toBe(true);
+    expect(element.select('i_rev')).toBe(true);
+    expect(element.selection.map((s) => s.elementId)).toEqual([ 'i_rev' ]);
+  });
+
+  it('test_select_id_table_ouverte_revient_au_schema', async () => {
+    const avecTable = ESSAI().replace('<decision id="d_elig" name="Éligibilité" />',
+      '<decision id="d_elig" name="Éligibilité"><decisionTable id="dt" /></decision>');
+    await ouvrir(avecTable, 4);
+    await element.openDecisionTable('d_elig');
+    expect(element.select('i_rev')).toBe(true);
+    expect(element.openedDecisionId).toBeUndefined();
+    await until(() => selectedInDom().join() === 'i_rev');
+  });
+
+  it('test_lecture_seule_resultats_identiques', async () => {
+    await ouvrir(ESSAI(), 4);
+    element.readOnly = true;
+    expect(await element.search('')).toEqual(ESSAI_TOUS);
+    expect(element.select('i_rev')).toBe(true);
+    expect(element.select('DON-AGE')).toBe(true);
+    expect(events.change).toBe(0);
+  });
+
+  it('test_inchange_aucun_modele_typeerror_inconnu', async () => {
+    expect(await element.search('')).toEqual([]);
+    expect(element.select('i_rev')).toBe(false);
+    await ouvrir(ESSAI(), 4);
+    expect(await rejectionOf(element.search(42))).toBeInstanceOf(TypeError);
+    element.select('i_rev');
+    expect(element.select('inconnu')).toBe(false);
+    expect(element.selection.map((s) => s.elementId)).toEqual([ 'i_rev' ]);
+  });
+
+  it('test_tout_rattache_resultats_de_la_2_0_0', async () => {
+    const toutRattache = dmn(`
+      <decision id="d1" name="Remise">${ ref('REG-1') }</decision>
+      <inputData id="i1" name="Client">${ ref('OBJ-C') }</inputData>
+      <inputData id="i2" name="Client bis">${ ref('OBJ-C') }</inputData>`,
+    `${ shape('d1', 0, 0) }${ shape('i1', 250, 0) }${ shape('i2', 500, 0) }`);
+    await ouvrir(toutRattache, 3);
+    expect(await element.search('')).toEqual([
+      { cle: 'OBJ-C', libelle: 'Client' }, { cle: 'REG-1', libelle: 'Remise' }
+    ]);
+    expect(element.select('OBJ-C')).toBe(true);
+    expect(element.selection.map((s) => s.elementId).sort()).toEqual([ 'i1', 'i2' ]);
+  });
+
+  it('test_service_de_decision_dessine_cherche_et_selectionnable', async () => {
+    const avecService = dmn(`
+      <decisionService id="s1" name="Service tarif" />`,
+    '<dmndi:DMNShape id="_ss1" dmnElementRef="s1"><dc:Bounds x="0" y="0" width="300" height="200"/></dmndi:DMNShape>');
+    await ouvrir(avecService, 1);
+    expect(await element.search('tarif')).toEqual([ { cle: 's1', libelle: 'Service tarif' } ]);
+    expect(element.select('s1')).toBe(true);
+    await until(() => selectedInDom().join() === 's1');
   });
 });

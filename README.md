@@ -77,23 +77,26 @@ editor.decisions();  // [{ elementId, nom, aTable }] — modèle courant, dessin
 editor.openDecisionTable(choix.elementId);
 ```
 
-## Rechercher et sélectionner un objet carto
+## Rechercher et sélectionner un élément
 
 Même contrat que les autres composants urban-*. `search` cherche
-parmi les objets carto placés sur le schéma (éléments dessinés qui
-portent une `urban:reference`) ceux dont le libellé contient le
-texte, sans tenir compte de la casse ni des accents. `select` les
-sélectionne et les amène dans l'écran.
+parmi les éléments dessinés sur le schéma, rattachés ou non à un
+objet carto, ceux dont le libellé contient le texte, sans tenir
+compte de la casse ni des accents. La clé est celle de l'objet carto
+si l'élément est rattaché (`urban:reference`), sinon son id DMN.
+`select` les sélectionne et les amène dans l'écran.
 
 ```js
 const trouves = await editor.search("client");  // [{ cle, libelle }]
-editor.select(trouves[0].cle);                    // true, ou false si non placé
+editor.select(trouves[0].cle);                    // true, ou false si non dessiné
 ```
 
 Pour filtrer sur ce que le composant ne connaît pas (propriétés,
 objets reliés dans le catalogue de l'hôte), le délégué `search` reçoit
-**tous** les objets placés, avec le verdict du composant (`trouve`),
-et rend les clés à garder, dans l'ordre voulu :
+**tous** les éléments cherchés, avec le verdict du composant
+(`trouve`) et la marque `rattache` (`cle` est alors une clé d'objet
+carto, sinon un id DMN), et rend les clés à garder, dans l'ordre
+voulu :
 
 ```js
 editor.setXml(xml, { referencedObjects: [
@@ -103,7 +106,8 @@ editor.delegates = {
   async search(texte, candidats) {
     // c.objet : { cle, type, nom, proprietes } — ce que l'hôte a donné
     return candidats
-      .filter((c) => c.trouve && c.objet.proprietes?.responsable === "X")
+      .filter((c) => c.trouve && c.rattache
+        && c.objet.proprietes?.responsable === "X")
       .map((c) => c.cle);
   }
 };
