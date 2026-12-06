@@ -172,9 +172,11 @@ si l'élément est rattaché. La référence se pose par
   fichier) ; le nom ne peut pas être vide.
 - `typeDonnee` doit être l'un des `getPropertyChoices().typesDeDonnee`
   (types FEEL de base, puis types du modèle) ou vide.
-- **Renommer** fait comme un renommage dans l'éditeur : variable,
-  libellé de l'expression, et **expressions FEEL qui citent
-  l'élément** mises à jour.
+- **Renommer** fait comme un renommage dans l'éditeur : variable et
+  libellé de l'expression suivent ; les colonnes de table dont
+  l'expression d'entrée est exactement l'ancien nom aussi. Les autres
+  expressions qui citent l'élément **ne sont pas réécrites** : ce sont
+  des textes libres qui décrivent (voir CHANGELOG 1.0.0).
 - `ModelProperties` : `nom`, `description`, `langageExpression`
   (l'URI écrite dans le fichier, absente si le fichier ne dit rien —
   la norme vaut alors FEEL), `langageExpressionLibelle` (« FEEL »,
