@@ -67,6 +67,11 @@ export interface DrdViewProps extends DrdEditHandlers {
   /** Changes on every `setXml`: the view is then framed on the drawing. */
   fitKey: number;
   onSelectionChange(ids: string[]): void;
+  /**
+   * Selection asked by the host (`select`): applied each time `seq`
+   * changes, replacing the current one. Null: nothing asked.
+   */
+  requestedSelection: { ids: readonly string[]; seq: number } | null;
   /** Opens the decision table of a decision (offered on a selected decision). */
   onOpenTable(id: string): void;
   apiRef: React.MutableRefObject<DrdViewApi | null>;
@@ -350,6 +355,17 @@ function Flow(props: DrdViewProps) {
     setSelectedEdges(new Set());
     setEditing(null);
   }, [ props.fitKey ]);
+  // sélection demandée par l'hôte : un prop numéroté plutôt qu'un appel
+  // sur apiRef, car l'hôte peut appeler select() juste après setXml,
+  // avant que la vue ne soit montée (le rendu React est asynchrone) ;
+  // déclaré APRÈS l'effacement ci-dessus pour s'appliquer au montage
+  const requested = props.requestedSelection;
+  React.useEffect(() => {
+    if (requested) {
+      setSelectedNodes(new Set(requested.ids));
+      setSelectedEdges(new Set());
+    }
+  }, [ requested ]);
   React.useEffect(() => {
     // le modèle est revenu (avec le résultat du geste, ou un autre
     // document) : la surcouche n'a plus lieu d'être

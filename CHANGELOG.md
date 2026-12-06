@@ -61,6 +61,12 @@ de JS et 2,2 Mo de CSS en 0.3.0.
 - **`fit()`** : recentre le schéma au milieu de la vue et ajuste le
   zoom pour que tout le dessin soit visible et lisible (un petit
   dessin est agrandi jusqu'à 200 %). Sans effet table affichée.
+- **`search(texte)`** : les éléments du schéma dont le nom contient
+  `texte` (casse et accents ignorés), avec leur `slug` (clé de l'objet
+  carto rattaché, absent sinon), leur `label` et leur `elementId`.
+- **`select(slugOrId)`** : sélectionne sur le schéma les éléments
+  rattachés à un objet carto (par son slug), ou un élément par son id.
+  Ni l'un ni l'autre ne modifie le modèle ni la vue.
 - **Annuler / rétablir** (Ctrl+Z, Ctrl+Y, boutons), écritures de
   l'hôte comprises ; `setXml` vide l'historique.
 - **API de propriétés** : `getElementProperties`,
