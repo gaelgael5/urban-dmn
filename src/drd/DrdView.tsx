@@ -45,6 +45,8 @@ import { reanchor, relationFor } from './mutations.ts';
 export interface DrdViewApi {
   /** Top-left corner for a `width × height` box centred in the visible area, or null. */
   viewCenterFor(width: number, height: number): { x: number; y: number } | null;
+  /** Frames the whole drawing for reading (see READING_FIT); false when nothing to frame. */
+  fit(): boolean;
 }
 
 /** The gestures, applied by the element (one model write each). */
@@ -193,6 +195,15 @@ const edgeTypes = { dmn: DmnEdge };
 /** At most 100 % (a lone node is not blown up), at least the minimum. */
 const FIT_OPTIONS = { maxZoom: 1, minZoom: 0.1, padding: 0.1, duration: 0 };
 
+/**
+ * Cadrage « pour consulter » (méthode fit() et bouton « Tout afficher ») :
+ * contrairement au cadrage d'ouverture, plafonné à 100 %, il AGRANDIT un
+ * petit dessin jusqu'au zoom maximal de la vue (2) : le schéma doit être
+ * assez grand pour être lu sur un grand écran. L'ouverture
+ * garde son plafond pour ne pas changer ce qu'Ossie voit au chargement.
+ */
+const READING_FIT = { maxZoom: 2, minZoom: 0.1, padding: 0.1, duration: 200 };
+
 /** Controls in French (React Flow's own carry English titles). */
 function Controls() {
   const flow = useReactFlow();
@@ -203,7 +214,7 @@ function Controls() {
       <button type="button" title="Zoom arrière" aria-label="Zoom arrière"
         onClick={() => flow.zoomOut({ duration: 200 })}>−</button>
       <button type="button" title="Tout afficher" aria-label="Tout afficher"
-        onClick={() => flow.fitView(FIT_OPTIONS)}>⤢</button>
+        onClick={() => flow.fitView(READING_FIT)}>⤢</button>
     </Panel>
   );
 }
@@ -302,8 +313,14 @@ function useViewCenter() {
 
 function ApiBridge({ apiRef }: { apiRef: DrdViewProps['apiRef'] }) {
   const viewCenterFor = useViewCenter();
+  const flow = useReactFlow();
   React.useEffect(() => {
-    apiRef.current = { viewCenterFor };
+    apiRef.current = {
+      viewCenterFor,
+      // fitView rend false sans rien faire tant que les nœuds ne sont pas
+      // mesurés, ou s'il n'y en a aucun
+      fit: () => flow.fitView(READING_FIT)
+    };
     return () => {
       apiRef.current = null;
     };

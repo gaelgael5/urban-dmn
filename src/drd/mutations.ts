@@ -9,10 +9,11 @@
 
 import { anchor, center } from './diagram.ts';
 import { asArray, type Box } from './shapes.ts';
+import { uuid } from '../ids.ts';
 
 /** A new DMN id, in the form KIE and the norm's tools use. */
 export function newId(): string {
-  return '_' + crypto.randomUUID().toUpperCase();
+  return '_' + uuid().toUpperCase();
 }
 
 const DEFAULT_NAMES: Record<string, string> = {

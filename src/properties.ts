@@ -24,6 +24,7 @@ import type {
   PropertyChoices
 } from './contract/types.ts';
 import { referenceOf } from './references.ts';
+import { uuid } from './ids.ts';
 
 export type PropertyErrorCode =
   'element_inconnu' | 'propriete_inconnue' | 'valeur_invalide';
@@ -194,7 +195,7 @@ function setText(target: any, key: string, value: string): void {
 }
 
 function newId(): string {
-  return '_' + crypto.randomUUID().toUpperCase();
+  return '_' + uuid().toUpperCase();
 }
 
 /** Applies changes computed by `diffElement` (on a clone of the model). */

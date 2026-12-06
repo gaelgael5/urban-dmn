@@ -301,6 +301,14 @@ export interface UrbanDmnApi {
   getDiagramSvg(): Promise<string>;
 
   /**
+   * Recentres the diagram in the view and adjusts the zoom so the whole
+   * drawing is visible and readable (enlarged up to 200 %). No effect
+   * while the decision table is shown. Throws `aucun_modele` when no
+   * model is open.
+   */
+  fit(): void;
+
+  /**
    * A light summary of the open model, for gallery cards — the host
    * never parses DMN itself. Throws when no model is open.
    */

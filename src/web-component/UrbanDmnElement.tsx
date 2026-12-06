@@ -64,6 +64,7 @@ import {
   type ExportRequest,
   type ExportResult
 } from '../export/types.ts';
+import { uuid } from '../ids.ts';
 
 /**
  * La nature rattachable (vocabulaire du contrat) d'une nature DMN,
@@ -746,21 +747,19 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     const esc = (value: string) =>
       value.replace(/&/g, '&amp;').replace(/</g, '&lt;')
         .replace(/"/g, '&quot;');
-    const uuid = typeof crypto !== 'undefined' && 'randomUUID' in crypto
-      ? crypto.randomUUID()
-      : String(Date.now());
     const name = esc(options?.name ?? 'Nouvelle décision');
+    const id = uuid();
     const namespace = esc(
-      options?.namespace ?? 'https://urban-dmn.example/' + uuid);
+      options?.namespace ?? 'https://urban-dmn.example/' + id);
     return '<?xml version="1.0" encoding="UTF-8"?>\n'
       + '<definitions'
       + ' xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/"'
       + ' xmlns:dmndi="https://www.omg.org/spec/DMN/20230324/DMNDI/"'
       + ' xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/"'
       + ' xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/"'
-      + ` id="_${ uuid }" name="${ name }" namespace="${ namespace }">\n`
+      + ` id="_${ id }" name="${ name }" namespace="${ namespace }">\n`
       + `  <dmndi:DMNDI>\n`
-      + `    <dmndi:DMNDiagram id="_${ uuid }-drd" />\n`
+      + `    <dmndi:DMNDiagram id="_${ id }-drd" />\n`
       + `  </dmndi:DMNDI>\n`
       + '</definitions>\n';
   }
@@ -817,6 +816,20 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   closeDecisionTable(): void {
     this.#setOpenedNode(undefined);
     this.#render();
+  }
+
+  /**
+   * Recentre le schéma au milieu de la vue et ajuste le zoom pour que
+   * tout le dessin soit visible et lisible (agrandi jusqu'à 200 %).
+   * Sans effet quand la table est affichée : le schéma, masqué, n'a pas
+   * de taille, et cadrer à l'aveugle le laisserait faux au retour.
+   */
+  fit(): void {
+    this.#openState('fit');
+    if (this.openedDecisionId !== undefined) {
+      return;
+    }
+    this.#viewApi.current?.fit();
   }
 
   /** Id of the decision whose boxed expression is open, if any. */

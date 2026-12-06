@@ -209,3 +209,78 @@ describe('cadrage à l’ouverture', () => {
     expect(visibles()).toEqual(tous(4));
   });
 });
+
+describe('fit() : recadrer pour consulter', () => {
+  const centre = () => {
+    const [ tx, ty, zoom ] = transform();
+    const pane = element.shadowRoot.querySelector('.react-flow__pane')
+      .getBoundingClientRect();
+    return [ (pane.width / 2 - tx) / zoom, (pane.height / 2 - ty) / zoom, zoom ];
+  };
+
+  it('test_fit_petit_dessin_deplace_recentre_et_agrandi_au_dela_de_100', async () => {
+    await monter();
+    await ouvrir(LOIN);
+    // l'utilisateur s'est perdu : vue ramenée loin du dessin, à 30 %
+    element.shadowRoot.querySelector('.urban-dmn-controls button[aria-label="Zoom arrière"]').click();
+    element.shadowRoot.querySelector('.urban-dmn-controls button[aria-label="Zoom arrière"]').click();
+    await vueStable();
+    let changes = 0;
+    element.addEventListener('urban-dmn-change', () => changes++);
+    element.fit();
+    await wait(400);
+    await vueStable();
+    const [ cx, cy, zoom ] = centre();
+    // dessin : x -80 → 620, y -5260 → -4880 ; centre (270, -5070)
+    expect(Math.abs(cx - 270)).toBeLessThan(5);
+    expect(Math.abs(cy - (-5070))).toBeLessThan(5);
+    // 700 de large dans 1100 px : agrandi au-delà du plafond d'ouverture
+    expect(zoom).toBeGreaterThan(1);
+    expect(visibles()).toEqual(tous(4));
+    expect(changes).toBe(0);
+  });
+
+  it('test_fit_element_seul_plafonne_a_200_pourcent', async () => {
+    await monter();
+    await ouvrir(SEUL);
+    element.fit();
+    await wait(400);
+    await vueStable();
+    const [ cx, cy, zoom ] = centre();
+    expect(zoom).toBeCloseTo(2, 2);
+    expect(Math.abs(cx - 2080)).toBeLessThan(5);
+    expect(Math.abs(cy - 3040)).toBeLessThan(5);
+  });
+
+  it('test_fit_bouton_tout_afficher_meme_cadrage', async () => {
+    await monter();
+    await ouvrir(SEUL);
+    element.shadowRoot.querySelector('.urban-dmn-controls button[aria-label="Tout afficher"]').click();
+    await wait(400);
+    await vueStable();
+    expect(transform()[2]).toBeCloseTo(2, 2);
+  });
+
+  it('test_fit_sans_modele_aucun_modele_vide_ou_table_sans_effet', async () => {
+    await monter();
+    let code;
+    try {
+      element.fit();
+    } catch (e) {
+      code = e.code;
+    }
+    expect(code).toBe('aucun_modele');
+    await ouvrir(VIDE);
+    element.fit();
+    await wait(300);
+    expect(transform()).toEqual([ 0, 0, 1 ]);
+    await ouvrir(LOIN);
+    const avant = transform();
+    await element.openDecisionTable('_d0').catch(() => {});
+    element.fit();
+    await wait(300);
+    element.closeDecisionTable();
+    await wait(300);
+    expect(transform()).toEqual(avant);
+  });
+});

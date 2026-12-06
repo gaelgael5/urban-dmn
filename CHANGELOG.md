@@ -58,6 +58,9 @@ de JS et 2,2 Mo de CSS en 0.3.0.
   renommer, supprimer ; table de décision éditable (cellules en texte
   libre, règles et colonnes, politique de résultat, annotations,
   clavier) ; « Créer une table » sur une décision sans expression.
+- **`fit()`** : recentre le schéma au milieu de la vue et ajuste le
+  zoom pour que tout le dessin soit visible et lisible (un petit
+  dessin est agrandi jusqu'à 200 %). Sans effet table affichée.
 - **Annuler / rétablir** (Ctrl+Z, Ctrl+Y, boutons), écritures de
   l'hôte comprises ; `setXml` vide l'historique.
 - **API de propriétés** : `getElementProperties`,
@@ -77,6 +80,10 @@ de JS et 2,2 Mo de CSS en 0.3.0.
 
 ### Changements de comportement
 
+- Le bouton « Tout afficher » fait comme `fit()` : il agrandit un
+  petit dessin au-delà de 100 %. Le cadrage automatique à
+  l'ouverture (`setXml`) reste plafonné à 100 %.
+
 - `addReferencedNode` **sans `position`** pose le nœud au centre de
   la partie visible du schéma (repli sur (80, 80) quand le schéma
   n'est pas affiché), et non plus en (80, 80) fixe.
@@ -94,6 +101,14 @@ de JS et 2,2 Mo de CSS en 0.3.0.
 - Plus de choix de menu sans effet dans le panneau de propriétés
   (langage d'expression) : la cause était le Shadow DOM sous
   PatternFly.
+
+### Corrections
+
+- Page servie en `http://` hors `localhost` (contexte non sécurisé) :
+  toute création d'élément échouait sur « crypto.randomUUID is not a
+  function » (clic sur un objet de l'hôte, dépôt depuis la palette,
+  table, style, `emptyXml`). Les identifiants ont désormais un repli
+  sur `crypto.getRandomValues`.
 
 ## 0.3.0 — 5 décembre 2026
 
