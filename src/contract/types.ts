@@ -17,6 +17,13 @@ export interface HostObjectRef {
   type?: string;
 }
 
+/**
+ * DMN natures that can carry a host reference: Input Data, Knowledge
+ * Source, Decision and Business Knowledge Model (`bkm`). Decision
+ * services and text annotations cannot.
+ */
+export type ReferencedKind = 'inputData' | 'knowledgeSource' | 'decision' | 'bkm';
+
 /** A host object with its display name. */
 export interface HostObject extends HostObjectRef {
   nom: string;
@@ -59,13 +66,13 @@ export interface UrbanDmnDelegates {
    * undefined leaves the stock appearance.
    */
   resolveNodeStyle?(
-    ref: HostObjectRef & { kind: 'inputData' | 'knowledgeSource' }
+    ref: HostObjectRef & { kind: ReferencedKind }
   ): UrbanDmnNodeStyle | undefined;
 
   /**
    * Attach-after-the-fact (same philosophy as urban-bpmn): called
    * when the user activates the « Rattacher » command on a selected
-   * Input Data or Knowledge Source. The host opens its own object
+   * Input Data, Knowledge Source, Decision or BKM. The host opens its own object
    * chooser and resolves with the chosen object, or null to change
    * nothing. The component then sets (or replaces) the element's
    * reference and renames it. The command only exists when this
@@ -78,18 +85,26 @@ export interface UrbanDmnDelegates {
 /** What the `attach` delegate receives. */
 export interface AttachContext {
   elementId: string;
-  kind: 'inputData' | 'knowledgeSource';
+  kind: ReferencedKind;
   /** The element's current reference, if it already has one. */
   reference?: HostObjectRef;
 }
 
 /** Options of `UrbanDmnApi.addReferencedNode`. */
 export interface AddReferencedNodeOptions extends HostObjectRef {
-  /** DMN element to create. Default: 'inputData'. */
-  kind?: 'inputData' | 'knowledgeSource';
+  /**
+   * DMN element to create. Default: 'inputData'. A `decision` or a
+   * `bkm` is created like from the editor's palette (no expression
+   * yet: the user picks one when opening it).
+   */
+  kind?: ReferencedKind;
   /** Display name; defaults to the delegate, then to the key. */
   nom?: string;
-  /** Position of the node on the diagram, in DRD coordinates. */
+  /**
+   * Position of the node (top-left corner) on the diagram, in DRD
+   * coordinates. Default: centred in the visible part of the
+   * diagram — (80, 80) when the diagram is not displayed.
+   */
   position?: { x: number; y: number };
   /**
    * Style the node is born with; defaults to the
@@ -149,6 +164,79 @@ export interface SelectedElement {
   reference?: HostObjectRef;
 }
 
+/**
+ * Editable property of a diagram element (`UrbanDmnApi`
+ * property API). Which ones an element has depends on its nature:
+ * see `ElementProperties.champs`.
+ */
+export type ElementPropertyName =
+  | 'nom' | 'description' | 'typeDonnee' | 'question'
+  | 'reponsesAdmises' | 'typeSource' | 'emplacement' | 'texte';
+
+/** Properties of a diagram element, as read by the host. */
+export interface ElementProperties {
+  elementId: string;
+  /** DMN nature, as in `SelectedElement.nature`. */
+  nature: string;
+  /** The properties this nature has, in display order. */
+  champs: ElementPropertyName[];
+  nom?: string;
+  description?: string;
+  /** Data type (`typeRef`): Input Data, Decision, BKM, Decision service. */
+  typeDonnee?: string;
+  /** Decision only. */
+  question?: string;
+  /** Decision only (`allowedAnswers`). */
+  reponsesAdmises?: string;
+  /** Knowledge Source only (`type`). */
+  typeSource?: string;
+  /** Knowledge Source only (`locationURI`). */
+  emplacement?: string;
+  /** Text annotation only. */
+  texte?: string;
+  /** The host reference carried by the element, if any. */
+  reference?: HostObjectRef;
+}
+
+/** Partial write: only the named properties change. */
+export type ElementPropertiesPatch = Partial<Record<ElementPropertyName, string>>;
+
+/** Global properties of the model. */
+export interface ModelProperties {
+  nom: string;
+  description: string;
+  /**
+   * Expression language URI, as written in the file; undefined when
+   * the file does not say (the norm then means FEEL).
+   */
+  langageExpression?: string;
+  /** Readable label of `langageExpression` (« FEEL », « B-FEEL », else the URI). */
+  langageExpressionLibelle: string;
+  espaceDeNoms: string;
+}
+
+/** Partial write of the model properties. */
+export type ModelPropertiesPatch = Partial<Pick<ModelProperties,
+  'nom' | 'description' | 'langageExpression' | 'espaceDeNoms'>>;
+
+/** Values a host can offer in lists rather than free fields. */
+export interface PropertyChoices {
+  /** Data types: FEEL built-in types, then the model's own types. */
+  typesDeDonnee: Array<{ id: string; libelle: string; origine: 'feel' | 'modele' }>;
+  /** Expression languages, readable label and the URI written in the file. */
+  langagesExpression: Array<{ libelle: string; uri: string }>;
+}
+
+/** A decision of the model (`UrbanDmnApi.decisions`). */
+export interface DecisionEntry {
+  /** Id of the decision — accepted as is by `openDecisionTable`. */
+  elementId: string;
+  /** Current display name. */
+  nom: string;
+  /** True when its expression is a decision table. */
+  aTable: boolean;
+}
+
 /** Options of `UrbanDmnApi.setXml`. */
 export interface SetXmlOptions {
   /**
@@ -176,12 +264,6 @@ export interface UrbanDmnApi {
   /** The diagram elements currently selected. */
   readonly selection: SelectedElement[];
 
-  /**
-   * Hides the editor's own properties panel (button and drawer):
-   * the host's property grid is then the only one. Also settable
-   * with the `hide-properties-panel` attribute.
-   */
-  hidePropertiesPanel: boolean;
 
   /**
    * Read-only mode: the same editor, locked. Navigation, zoom,
@@ -238,6 +320,41 @@ export interface UrbanDmnApi {
    * fires `urban-dmn-error` with code `export_impossible`.
    */
   exportDiagram(request: ExportRequest): Promise<ExportResult>;
+
+  /**
+   * The decisions of the open model, in model order — drawn or not
+   * (a decision without a shape is listed too). Reflects the current
+   * model, saved or not. Lets the host ask which table to open.
+   */
+  decisions(): DecisionEntry[];
+
+  /**
+   * Reads the properties of a diagram element (by id): which
+   * properties its nature has (`champs`) and their values. Throws
+   * `element_inconnu`.
+   */
+  getElementProperties(elementId: string): ElementProperties;
+
+  /**
+   * Writes some properties of an element; the others are kept.
+   * Returns true when the model changed (one `urban-dmn-change`),
+   * false when every value was already in place (no event). A
+   * rename updates the FEEL expressions that use the name, like a
+   * rename in the editor. Throws `element_inconnu`,
+   * `propriete_inconnue` (not a property of this nature),
+   * `valeur_invalide` (empty name, unknown data type…),
+   * `lecture_seule` — nothing is written then.
+   */
+  setElementProperties(elementId: string, patch: ElementPropertiesPatch): boolean;
+
+  /** Reads the global properties of the model. */
+  getModelProperties(): ModelProperties;
+
+  /** Writes some global properties of the model (same rules). */
+  setModelProperties(patch: ModelPropertiesPatch): boolean;
+
+  /** The values to offer for data types and expression languages. */
+  getPropertyChoices(): PropertyChoices;
 
   /**
    * Renames the elements attached to the given host objects —

@@ -1,13 +1,16 @@
 /**
  * Themes are plain sets of `--urban-dmn-*` CSS variables, set on the
  * `<urban-dmn>` element (custom properties inherit into the shadow
- * tree). Any variable left unset falls back to the stock KIE /
- * PatternFly look.
+ * tree). Any variable left unset falls back to the component's
+ * neutral look.
  */
 
 export type UrbanDmnTheme = Readonly<Record<string, string>>;
 
-/** The editor's stock appearance (no variable set). */
+/**
+ * The component's default appearance (no variable set). The name is
+ * kept from the KIE era for compatibility.
+ */
 export const KIE_THEME: UrbanDmnTheme = {};
 
 /** A theme close to Ossie-studio's visual language. */
@@ -38,18 +41,15 @@ const KNOWN_VARIABLES = [
  * variables previously set this way. Takes effect without reloading
  * the document.
  *
- * The variables are also set on `document.documentElement`: the
- * editor's floating panels (popovers, tooltips, menus) are portaled
- * to `document.body`, outside the element, and would otherwise not
- * see them. One theme per document, in other words.
+ * Set on the element only: everything the component draws lives in
+ * its shadow root (no panel portaled to `document`), so each element
+ * can carry its own theme.
  */
 export function applyTheme(element: HTMLElement, theme: UrbanDmnTheme): void {
-  for (const target of [ element, document.documentElement ]) {
-    for (const name of KNOWN_VARIABLES) {
-      target.style.removeProperty(name);
-    }
-    for (const [ name, value ] of Object.entries(theme)) {
-      target.style.setProperty(name, value);
-    }
+  for (const name of KNOWN_VARIABLES) {
+    element.style.removeProperty(name);
+  }
+  for (const [ name, value ] of Object.entries(theme)) {
+    element.style.setProperty(name, value);
   }
 }

@@ -4,7 +4,98 @@ Politique de version : semver, sur la surface décrite par
 [`docs/contrat.md`](docs/contrat.md) — une rupture de ce contrat
 impose une version majeure et est annoncée ici.
 
-## 0.3.0 — non publiée
+## 1.0.0 — non publiée
+
+**L'éditeur est maintenant celui du composant**, et non plus l'éditeur
+DMN d'Apache KIE : le schéma des exigences (DRD) et la table de
+décision, dessinés et édités par le composant, en français. Décision
+du 5 décembre 2026 : le composant sert à décrire un métier (rien
+n'est exécuté), et chaque besoin d'intégration d'Ossie-studio
+devenait un contournement des internes de KIE. La 0.4.0, préparée
+sur KIE, n'a pas été publiée : ce qui en restait utile est repris
+ici.
+
+Le fichier reste du **DMN 1.6 avec DMNDI**, et la référence hôte
+(`urban:reference`) ne change pas : les fichiers enregistrés avec les
+versions 0.x se rouvrent tels quels.
+
+Paquet : **≈ 0,8 Mo de JS et plus de CSS à charger**, contre 10,8 Mo
+de JS et 2,2 Mo de CSS en 0.3.0.
+
+### Ruptures — ce que l'hôte doit faire
+
+- **`hidePropertiesPanel` et l'attribut `hide-properties-panel`
+  sont retirés** : l'éditeur n'a plus de panneau de propriétés
+  interne. → Retirer leur usage ; la grille de propriétés de l'hôte
+  s'appuie sur l'API de propriétés (ci-dessous).
+- **`provideEditorCss` est retiré** : le composant porte ses styles
+  dans son shadow root, il n'y a plus de CSS d'éditeur à fournir.
+  `urban-dmn.css` ne contient plus que la taille de l'élément
+  (facultatif). → Retirer l'appel ; garder ou non le `<link>`.
+- **`applyTheme` ne pose plus les variables sur
+  `document.documentElement`**, seulement sur l'élément (il n'y a
+  plus de panneau porté dans `document.body`). → Rien à faire, sauf si
+  l'hôte comptait sur ces variables au niveau du document.
+- **Renommer un élément ne réécrit plus les expressions** qui le
+  citent : les expressions sont du texte libre qui décrit. Seules les
+  colonnes de table dont l'expression d'entrée est exactement l'ancien
+  nom suivent le nouveau nom. → Rien à faire.
+- **L'interface de l'éditeur est en français** (elle était en
+  anglais). Les libellés ne font pas partie du contrat. → Rien à
+  faire, sauf si l'hôte cherchait des textes dans le composant.
+- **Le DOM du shadow root est entièrement nouveau** (React Flow, plus
+  de classes `kie-*` ni `pf-v5-*`). Il était déjà interne. → Un hôte
+  qui le lisait (sélecteurs, styles) doit passer par l'API.
+- `editeur_indisponible` n'est plus émis (`getDiagramSvg` et
+  `openDecisionTable` ne dépendent plus d'un éditeur embarqué) ; le
+  code reste déclaré. → Rien à faire.
+
+### Ajouts
+
+- **Édition dans le composant** : poser depuis une palette (sous le
+  pointeur, ou au centre de la vue d'un clic), relier (type de lien
+  selon la norme DMN, lien interdit refusé), déplacer, redimensionner,
+  renommer, supprimer ; table de décision éditable (cellules en texte
+  libre, règles et colonnes, politique de résultat, annotations,
+  clavier) ; « Créer une table » sur une décision sans expression.
+- **Annuler / rétablir** (Ctrl+Z, Ctrl+Y, boutons), écritures de
+  l'hôte comprises ; `setXml` vide l'historique.
+- **API de propriétés** : `getElementProperties`,
+  `setElementProperties` (écriture partielle), `getModelProperties`,
+  `setModelProperties`, `getPropertyChoices` (types de donnée,
+  langages d'expression avec libellé lisible et URI). Nouveaux codes
+  `propriete_inconnue`, `valeur_invalide`.
+- **Decision et BKM rattachables** à un objet de l'hôte : `kind`
+  (type `ReferencedKind`) accepte `decision` et `bkm` dans
+  `addReferencedNode`, `attach`, `resolveNodeStyle`,
+  `setElementReference`. Défaut inchangé (`inputData`).
+- **`decisions()`** : `{ elementId, nom, aTable }` de chaque décision
+  du modèle courant, dessinée ou non.
+- **`setXml` cadre la vue sur tout le dessin** (zoom ≤ 100 %), y
+  compris quand l'élément était caché au moment du `setXml`. Un
+  fichier sans DMNDI reçoit une disposition proposée.
+
+### Changements de comportement
+
+- `addReferencedNode` **sans `position`** pose le nœud au centre de
+  la partie visible du schéma (repli sur (80, 80) quand le schéma
+  n'est pas affiché), et non plus en (80, 80) fixe.
+- `openDecisionTable` se résout **table affichée** ; un id qui n'est
+  pas une décision rend `element_inconnu`.
+- `getDiagramSvg` dessine depuis le modèle, comme l'export SVG :
+  il marche sur un élément caché ou jamais attaché.
+- `setElementReference` sur une annotation de texte répond
+  `element_non_rattachable` (et non plus `element_inconnu`).
+
+### Corrections apportées par le changement d'éditeur
+
+- Plus de geste perdu (« ça ne fait rien, je dois le refaire ») : la
+  cause était la synchronisation du modèle avec l'éditeur KIE.
+- Plus de choix de menu sans effet dans le panneau de propriétés
+  (langage d'expression) : la cause était le Shadow DOM sous
+  PatternFly.
+
+## 0.3.0 — 5 décembre 2026
 
 Ajouts (aucune rupture du contrat v1) :
 

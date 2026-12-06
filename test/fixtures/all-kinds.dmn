@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Chaque nature de nœud et chaque nature de lien du DRD (éditeur
+     maison, ticket « Ouvrir un fichier DMN et afficher le schéma »). -->
+<definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/"
+             xmlns:dmndi="https://www.omg.org/spec/DMN/20230324/DMNDI/"
+             xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/"
+             xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/"
+             id="_toutes" name="Toutes les natures"
+             namespace="https://urban-dmn.example/toutes">
+  <inputData id="_entree" name="Donnée d'entrée">
+    <variable id="_entree-v" name="Donnée d'entrée" />
+  </inputData>
+  <businessKnowledgeModel id="_bkm" name="Modèle de connaissance">
+    <variable id="_bkm-v" name="Modèle de connaissance" />
+  </businessKnowledgeModel>
+  <knowledgeSource id="_source" name="Source de connaissance" />
+  <decision id="_decision" name="Décision">
+    <variable id="_decision-v" name="Décision" />
+    <informationRequirement id="_ir"><requiredInput href="#_entree" /></informationRequirement>
+    <knowledgeRequirement id="_kr"><requiredKnowledge href="#_bkm" /></knowledgeRequirement>
+    <authorityRequirement id="_ar"><requiredAuthority href="#_source" /></authorityRequirement>
+  </decision>
+  <decisionService id="_service" name="Service de décision">
+    <variable id="_service-v" name="Service de décision" />
+  </decisionService>
+  <group id="_groupe" name="Groupe" />
+  <textAnnotation id="_note"><text>Une annotation</text></textAnnotation>
+  <association id="_assoc">
+    <sourceRef href="#_note" />
+    <targetRef href="#_decision" />
+  </association>
+  <dmndi:DMNDI>
+    <dmndi:DMNDiagram id="_drd" name="DRD">
+      <dmndi:DMNShape id="_s-groupe" dmnElementRef="_groupe"><dc:Bounds x="0" y="0" width="900" height="560" /></dmndi:DMNShape>
+      <dmndi:DMNShape id="_s-decision" dmnElementRef="_decision"><dc:Bounds x="360" y="60" width="160" height="80" /></dmndi:DMNShape>
+      <dmndi:DMNShape id="_s-entree" dmnElementRef="_entree"><dc:Bounds x="360" y="300" width="160" height="80" /></dmndi:DMNShape>
+      <dmndi:DMNShape id="_s-bkm" dmnElementRef="_bkm"><dc:Bounds x="80" y="60" width="160" height="80" /></dmndi:DMNShape>
+      <dmndi:DMNShape id="_s-source" dmnElementRef="_source"><dc:Bounds x="640" y="60" width="160" height="80" /></dmndi:DMNShape>
+      <dmndi:DMNShape id="_s-service" dmnElementRef="_service" isCollapsed="false"><dc:Bounds x="80" y="240" width="200" height="200" /></dmndi:DMNShape>
+      <dmndi:DMNShape id="_s-note" dmnElementRef="_note"><dc:Bounds x="640" y="300" width="200" height="60" /></dmndi:DMNShape>
+      <dmndi:DMNEdge id="_e-ir" dmnElementRef="_ir"><di:waypoint x="440" y="300" /><di:waypoint x="440" y="140" /></dmndi:DMNEdge>
+      <dmndi:DMNEdge id="_e-kr" dmnElementRef="_kr"><di:waypoint x="240" y="100" /><di:waypoint x="360" y="100" /></dmndi:DMNEdge>
+      <dmndi:DMNEdge id="_e-ar" dmnElementRef="_ar"><di:waypoint x="640" y="100" /><di:waypoint x="520" y="100" /></dmndi:DMNEdge>
+      <dmndi:DMNEdge id="_e-assoc" dmnElementRef="_assoc"><di:waypoint x="640" y="330" /><di:waypoint x="520" y="140" /></dmndi:DMNEdge>
+    </dmndi:DMNDiagram>
+  </dmndi:DMNDI>
+</definitions>

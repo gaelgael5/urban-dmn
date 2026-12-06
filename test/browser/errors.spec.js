@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   ERROR_EVENT, UrbanDmnElement, UrbanDmnError
 } from '../../src/index.ts';
+import proprietes from '../fixtures/properties.dmn?raw';
 import remise from '../../site/public/remise-accordee.dmn?raw';
 
 async function until(condition, { timeout = 15000, step = 100 } = {}) {
@@ -64,7 +65,7 @@ async function rejectionOf(promise) {
 async function openRemise() {
   element.setXml(remise);
   await until(() =>
-    element.shadowRoot.querySelector('.react-flow__node[data-id="#_remise"]'));
+    element.shadowRoot.querySelector('.react-flow__node[data-id="_remise"]'));
 }
 
 describe('erreurs typées', () => {
@@ -148,10 +149,10 @@ describe('erreurs typées', () => {
       .toBe('element_inconnu');
   });
 
-  it('rattacher une décision : element_non_rattachable', async () => {
-    await openRemise();
+  it('rattacher une annotation : element_non_rattachable', async () => {
+    element.setXml(proprietes);
     expect(errorOf(() =>
-      element.setElementReference('_remise', { cle: 'OBJ-1' })).code)
+      element.setElementReference('_note', { cle: 'OBJ-1' })).code)
       .toBe('element_non_rattachable');
   });
 

@@ -1,40 +1,21 @@
 /**
- * Sentinelles KIE — chaque dépendance du composant à un INTERNE
- * d'Apache KIE (src/web-component/kie-coupling.ts) est gardée ici.
- * Une montée de version de KIE qui en casse une fait échouer la
- * sentinelle avec un message « SENTINELLE KIE — … / À réparer : … »
- * qui dit quoi réparer, au lieu d'une dégradation silencieuse.
- *
- * Contre l'artefact CONSTRUIT pour le CSS (`npm run build` d'abord,
- * comme isolation.spec.js). La résolution des imports profonds est
- * gardée côté Node par scripts/check-kie-deep-imports.mjs, lancé en
- * `prebuild` (une résolution ratée empêche ce fichier même de se
- * charger).
+ * Sentinelles KIE — depuis l'éditeur maison (epic 3cc68e1a), le
+ * composant ne dépend plus que du MARSHALLER de KIE (lecture et
+ * écriture du XML DMN), par un import profond (`dist/…`, pas d'API
+ * promise). Ce fichier garde cet import : une montée de version qui le
+ * casse fait échouer la sentinelle avec un message qui dit quoi
+ * réparer.
  */
 
-import { afterEach, describe, expect, it } from 'vitest';
-import { getMarshaller } from '@kie-tools/dmn-marshaller';
-import * as dmnEditorModule from '@kie-tools/dmn-editor/dist/DmnEditor';
-import * as addStandaloneNodeModule
-  from '@kie-tools/dmn-editor/dist/mutations/addStandaloneNode';
-import * as nodeTypesModule
-  from '@kie-tools/dmn-editor/dist/diagram/nodes/NodeTypes';
+import { describe, expect, it } from 'vitest';
 import * as normalizeModule
   from '@kie-tools/dmn-marshaller/dist/normalization/normalize';
 
-import { UrbanDmnElement } from '../../src/index.ts';
-import {
-  BACK_TO_DIAGRAM_SELECTOR,
-  KIE_DEEP_IMPORTS,
-  PORTAL_ROOT_CLASSES,
-  PROPERTIES_PANEL_SELECTORS,
-  SELECTED_NODE_SELECTOR
-} from '../../src/web-component/kie-coupling.ts';
-import { componentStyleSheet } from '../../src/web-component/styles.ts';
+import { KIE_DEEP_IMPORTS } from '../../src/web-component/kie-coupling.ts';
 import componentSource
   from '../../src/web-component/UrbanDmnElement.tsx?raw';
-import builtCss from '../../dist/urban-dmn.css?raw';
-import remise from '../../site/public/remise-accordee.dmn?raw';
+import propertiesSource from '../../src/properties.ts?raw';
+import exportSource from '../../src/export/export.ts?raw';
 
 /** Échoue avec un message qui nomme la casse et le remède. */
 function sentinel(ok, quoi, reparer) {
@@ -43,48 +24,9 @@ function sentinel(ok, quoi, reparer) {
   }
 }
 
-/** Attend une condition ; rend false au lieu de lever (la sentinelle
- * formule elle-même le message). */
-async function eventually(condition, timeout = 15000) {
-  const start = Date.now();
-  while (Date.now() - start < timeout) {
-    if (condition()) {
-      return true;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  return Boolean(condition());
-}
-
 const IMPORTED = {
-  '@kie-tools/dmn-editor/dist/DmnEditor': dmnEditorModule,
-  '@kie-tools/dmn-editor/dist/mutations/addStandaloneNode':
-    addStandaloneNodeModule,
-  '@kie-tools/dmn-editor/dist/diagram/nodes/NodeTypes': nodeTypesModule,
   '@kie-tools/dmn-marshaller/dist/normalization/normalize': normalizeModule
 };
-
-let element;
-
-async function mountRemise() {
-  element = document.createElement('urban-dmn');
-  element.style.width = '1100px';
-  element.style.height = '650px';
-  document.body.appendChild(element);
-  element.setXml(remise);
-  sentinel(
-    await eventually(() => element.shadowRoot.querySelector(
-      '.react-flow__node[data-id="#_remise"]')),
-    'les nœuds du DRD ne sont plus des `.react-flow__node[data-id="#<id>"]`.',
-    'la lecture de la sélection (SELECTED_NODE_SELECTOR, getter '
-    + '`selection` de UrbanDmnElement.tsx) et les tests qui ciblent les '
-    + 'nœuds.');
-}
-
-afterEach(() => {
-  element?.remove();
-  element = undefined;
-});
 
 describe('sentinelles KIE', () => {
   it('imports profonds : chaque nom utilisé existe encore', () => {
@@ -99,7 +41,7 @@ describe('sentinelles KIE', () => {
   });
 
   it('imports profonds : la liste gardée couvre tout le composant', () => {
-    const used = [ ...componentSource.matchAll(
+    const used = [ ...(componentSource + propertiesSource + exportSource).matchAll(
       /from '(@kie-tools\/[^']+\/dist\/[^']+)'/g) ].map((m) => m[1]);
     expect(used.length).toBeGreaterThan(0);
     for (const path of used) {
@@ -107,119 +49,6 @@ describe('sentinelles KIE', () => {
         `UrbanDmnElement.tsx importe \`${ path }\`, qui n'est pas gardé.`,
         'l\'ajouter à KIE_DEEP_IMPORTS (kie-coupling.ts) et à IMPORTED '
         + 'dans ce fichier.');
-    }
-  });
-
-  it('addStandaloneNode : même signature, crée l’élément ET sa shape', () => {
-    const { addStandaloneNode } = addStandaloneNodeModule;
-    const { NODE_TYPES } = nodeTypesModule;
-    const reparer = 'addReferencedNode dans UrbanDmnElement.tsx (seul '
-      + 'appelant de cette mutation interne de KIE).';
-    sentinel(typeof addStandaloneNode === 'function',
-      '`addStandaloneNode` n\'est plus une fonction.', reparer);
-    for (const kind of [ 'inputData', 'knowledgeSource' ]) {
-      sentinel(typeof NODE_TYPES?.[kind] === 'string',
-        `\`NODE_TYPES.${ kind }\` a disparu.`, reparer);
-    }
-
-    const marshaller = getMarshaller(UrbanDmnElement.emptyXml(),
-      { upgradeTo: 'latest' });
-    const model = normalizeModule.normalize(marshaller.parser.parse());
-    let result;
-    try {
-      result = addStandaloneNode({
-        definitions: model.definitions,
-        drdIndex: 0,
-        newNode: {
-          type: NODE_TYPES.inputData,
-          bounds: { '@_x': 80, '@_y': 80, '@_width': 160, '@_height': 80 }
-        },
-        externalModelsByNamespace: undefined
-      });
-    } catch (error) {
-      sentinel(false, '`addStandaloneNode` refuse les arguments attendus ('
-        + error.message + ').', reparer);
-    }
-    sentinel(typeof result?.href === 'string',
-      '`addStandaloneNode` ne rend plus `{ href }`.', reparer);
-    const id = result.href.replace(/^#/, '');
-    sentinel((model.definitions.drgElement ?? []).some(
-      (e) => e['@_id'] === id && e.__$$element === 'inputData'),
-    'l\'élément créé n\'est plus dans `definitions.drgElement`.', reparer);
-    const shapes = model.definitions['dmndi:DMNDI']?.['dmndi:DMNDiagram']?.[0]
-      ?.['dmndi:DMNDiagramElement'] ?? [];
-    sentinel(shapes.some((s) => s['@_dmnElementRef'] === id),
-      'la shape DMNDI du nœud créé n\'est plus produite.', reparer);
-  });
-
-  it('« Back to Diagram » : le contrôle existe et ramène au schéma', async () => {
-    await mountRemise();
-    await element.openDecisionTable('_remise');
-    const found = await eventually(() =>
-      element.shadowRoot.querySelector(BACK_TO_DIAGRAM_SELECTOR));
-    sentinel(found,
-      `le contrôle « Back to Diagram » (\`${ BACK_TO_DIAGRAM_SELECTOR }\`) `
-      + 'est introuvable après ouverture de la table.',
-      'BACK_TO_DIAGRAM_SELECTOR (kie-coupling.ts) — sans lui, '
-      + 'closeDecisionTable() ne fait plus rien.');
-
-    element.closeDecisionTable();
-    sentinel(await eventually(() => element.openedDecisionId === undefined),
-      'cliquer le contrôle « Back to Diagram » ne ramène plus au schéma.',
-      'closeDecisionTable dans UrbanDmnElement.tsx (KIE a peut-être '
-      + 'ajouté une vraie API de retour au schéma).');
-  });
-
-  it('sélection : un clic marque le nœud `.react-flow__node.selected`', async () => {
-    await mountRemise();
-    const node = element.shadowRoot.querySelector(
-      '.react-flow__node[data-id="#_remise"]');
-    const box = node.getBoundingClientRect();
-    const options = {
-      bubbles: true, view: window, button: 0,
-      clientX: box.x + box.width / 2, clientY: box.y + box.height / 2
-    };
-    for (const type of [ 'mousedown', 'mouseup', 'click' ]) {
-      node.dispatchEvent(new MouseEvent(type, options));
-    }
-    sentinel(await eventually(() =>
-      element.shadowRoot.querySelector(SELECTED_NODE_SELECTOR)),
-    `un nœud cliqué ne porte plus \`${ SELECTED_NODE_SELECTOR }\`.`,
-    'SELECTED_NODE_SELECTOR (kie-coupling.ts) — sans lui, '
-    + 'urban-dmn-selection n\'est plus émis.');
-  });
-
-  it('panneau de propriétés : les pièces masquées existent', async () => {
-    await mountRemise();
-    const [ toggle, drawer ] = PROPERTIES_PANEL_SELECTORS;
-    sentinel(await eventually(() => element.shadowRoot.querySelector(toggle)),
-      `le bouton du panneau de propriétés (\`${ toggle }\`) a disparu.`,
-      'PROPERTIES_PANEL_SELECTORS (kie-coupling.ts) — sans lui, '
-      + 'hide-properties-panel ne cache plus rien.');
-    sentinel(builtCss.includes(drawer),
-      `le tiroir du panneau (\`${ drawer }\`) n'existe plus dans le CSS.`,
-      'PROPERTIES_PANEL_SELECTORS (kie-coupling.ts).');
-  });
-
-  it('PatternFly v5 : classes des portails et jetons du thème', () => {
-    for (const name of PORTAL_ROOT_CLASSES) {
-      sentinel(builtCss.includes('.' + name),
-        `la classe \`.${ name }\` n'existe plus dans le CSS construit `
-        + '(PatternFly a sans doute changé de version majeure).',
-        'PORTAL_ROOT_CLASSES (kie-coupling.ts) : les panneaux flottants '
-        + 'portés dans document.body perdraient styles et thème.');
-    }
-
-    const themeCss = [ ...componentStyleSheet().cssRules ]
-      .map((rule) => rule.cssText).join('\n');
-    const tokens = new Set(themeCss.match(/--pf-v5-[\w-]+/g));
-    expect(tokens.size).toBeGreaterThan(5);
-    for (const token of tokens) {
-      sentinel(builtCss.includes(token + ':'),
-        `le jeton \`${ token }\` n'est plus déclaré par le CSS de KIE.`,
-        'le mapping de thème (THEME_CSS et PORTAL_THEME_CSS de '
-        + 'styles.ts) : la variable --urban-dmn-* correspondante ne '
-        + 'thème plus rien.');
     }
   });
 });

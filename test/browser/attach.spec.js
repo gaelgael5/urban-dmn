@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../src/index.ts';
 import remise from '../../site/public/remise-accordee.dmn?raw';
 import referenced from '../fixtures/referenced.dmn?raw';
+import proprietes from '../fixtures/properties.dmn?raw';
 
 async function until(condition, { timeout = 15000, step = 100 } = {}) {
   const start = Date.now();
@@ -43,13 +44,13 @@ afterEach(() => {
 async function ouvrir(xml, nodeId) {
   element.setXml(xml);
   await until(() => element.shadowRoot.querySelector(
-    '.react-flow__node[data-id="#' + nodeId + '"]'));
+    '.react-flow__node[data-id="' + nodeId + '"]'));
   await wait(400);
 }
 
 function selectionner(nodeId) {
   const node = element.shadowRoot.querySelector(
-    '.react-flow__node[data-id="#' + nodeId + '"]');
+    '.react-flow__node[data-id="' + nodeId + '"]');
   const box = node.getBoundingClientRect();
   const options = {
     bubbles: true, view: window, button: 0,
@@ -133,16 +134,19 @@ describe('rattacher après coup (délégué attach)', () => {
     expect(element.references()).toEqual([]);
   });
 
-  it('sans délégué : pas de commande ; sur une décision : pas de commande', async () => {
-    await ouvrir(remise, '_montant');
+  it('sans délégué : pas de commande ; sur une annotation ou un service : pas de commande', async () => {
+    await ouvrir(proprietes, '_montant');
     selectionner('_montant');
     await wait(500);
     expect(barre()).toBeNull();
 
     element.delegates = { attach: async () => null };
-    selectionner('_remise');
-    await wait(500);
-    expect(barre()).toBeNull();
+    for (const id of [ '_note', '_service' ]) {
+      selectionner(id);
+      await until(() => element.selection.some((s) => s.elementId === id));
+      await wait(300);
+      expect(barre()).toBeNull();
+    }
   });
 
   it('en lecture seule : pas de commande', async () => {
@@ -169,9 +173,11 @@ describe('rattacher après coup (délégué attach)', () => {
       { cle: 'OBJ-X', nom: 'Objet X renommé' } ])).toBe(1);
   });
 
-  it('setElementReference refuse une décision', async () => {
-    await ouvrir(remise, '_remise');
-    expect(() => element.setElementReference('_remise',
-      { cle: 'OBJ-Z' })).toThrow(/Input Data|rattachent/i);
+  it('setElementReference refuse une annotation et un service de décision', async () => {
+    await ouvrir(proprietes, '_remise');
+    for (const id of [ '_note', '_service' ]) {
+      expect(() => element.setElementReference(id, { cle: 'OBJ-Z' }))
+        .toThrow(/Input Data, Knowledge Sources, Decisions and BKMs/);
+    }
   });
 });
