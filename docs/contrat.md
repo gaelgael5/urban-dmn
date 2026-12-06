@@ -72,7 +72,7 @@ déclaration préalable (aucun `process` à déclarer) — gardé en CI par
 | Propriété | Type | Accès | Sens |
 |---|---|---|---|
 | `delegates` | `UrbanDmnDelegates` | lecture / écriture | fonctions de rappel vers l'hôte (voir « Délégués ») |
-| `readOnly` | `boolean` | lecture / écriture | le même éditeur, verrouillé : navigation, zoom, sélection et ouverture de table restent possibles ; les méthodes de modification lèvent `lecture_seule` ; aucun `urban-dmn-change`. Bascule immédiate |
+| `readOnly` | `boolean` | lecture / écriture | le même éditeur, verrouillé : navigation, zoom, sélection et ouverture de table restent possibles ; les méthodes de modification lèvent `lecture_seule` (sauf le style de trait seul de `setNodeStyle`, simple présentation) ; aucun `urban-dmn-change`. Bascule immédiate |
 | `selection` | `SelectedElement[]` | lecture | éléments du schéma sélectionnés |
 | `openedDecisionId` | `string \| undefined` | lecture | décision dont la table est ouverte |
 | `originalVersion` | `string \| undefined` | lecture | version DMN du fichier passé à `setXml` |
@@ -94,7 +94,7 @@ l'appelant avale l'exception.
 | `setElementReference(elementId, objet)` | `void` — pose ou remplace la référence d'une Input Data, Knowledge Source, Decision ou BKM existante ; renomme si `objet.nom` | `lecture_seule`, `aucun_modele`, `element_inconnu`, `element_non_rattachable` |
 | `references()` | `ReferenceEntry[]` | `aucun_modele` |
 | `refreshReferencedNames(objets)` | `number` — éléments renommés ; les objets donnés (`proprietes` comprises) sont retenus pour le délégué `search`, même quand aucun nom ne change | `lecture_seule`, `aucun_modele` |
-| `setNodeStyle(elementId, style)` | `void` — couleurs écrites dans le DMNDI (elles voyagent dans le fichier) ; `traitStyle` est une présentation locale | `lecture_seule`, `aucun_modele`, `element_inconnu`, `element_sans_forme` |
+| `setNodeStyle(elementId, style)` | `void` — couleurs écrites dans le DMNDI (elles voyagent dans le fichier) ; `traitStyle` est une présentation locale. **En lecture seule**, un style qui ne porte que `traitStyle` est appliqué (rien n'est écrit, aucun `urban-dmn-change`) ; une couleur (`fond`, `trait`, `police`) fait refuser tout le style (`lecture_seule`), rien n'est appliqué | `lecture_seule`, `aucun_modele`, `element_inconnu`, `element_sans_forme` |
 | `getNodeStyle(elementId)` | `UrbanDmnNodeStyle` | `aucun_modele`, `element_inconnu`, `element_sans_forme` |
 | `fit()` | `void` — recentre le schéma au milieu de la vue et ajuste le zoom pour que tout le dessin soit visible et lisible : un petit dessin est agrandi jusqu'à 200 %, un grand réduit jusqu'à 10 % ; même effet que le bouton « Tout afficher » ; sans effet quand la table est affichée ou le schéma vide | `aucun_modele` |
 | `getDiagramSvg()` | `Promise<string>` — le schéma en SVG (vignette de galerie), dessiné depuis le modèle comme l'export SVG : marche sur un élément caché ou jamais attaché | `aucun_modele` |

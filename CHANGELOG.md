@@ -17,6 +17,11 @@ impose une version majeure et est annoncée ici.
   qui citent l'élément (comportement de la 1.0.0, que le commentaire
   de `types.d.ts` contredisait encore). Aucun changement de
   comportement.
+- **`setNodeStyle` en lecture seule accepte le style de trait seul**
+  (`traitStyle`) : c'est de la présentation (rien dans le fichier,
+  aucun `urban-dmn-change`), l'hôte peut donc afficher ses lecteurs
+  avec son style. Une couleur (`fond`, `trait`, `police`), écrite dans
+  le DMNDI, fait toujours refuser le style entier avec `lecture_seule`.
 
 ## 3.0.0 — 6 décembre 2026
 

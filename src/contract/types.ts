@@ -491,7 +491,10 @@ export interface UrbanDmnApi {
    * into the DMNDI style of the node's shape — they travel in the
    * file; `traitStyle` is presentation-only. A partial style only
    * touches what it names. Throws if the element has no shape in
-   * the diagram.
+   * the diagram. Read-only: a style with `traitStyle` alone is
+   * applied (presentation, no `urban-dmn-change`, nothing written);
+   * any color (`fond`, `trait`, `police`) is refused with
+   * `lecture_seule`, and nothing of that style is applied.
    */
   setNodeStyle(elementId: string, style: UrbanDmnNodeStyle): void;
 
