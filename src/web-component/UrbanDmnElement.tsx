@@ -15,6 +15,7 @@ import {
   type SelectedElement,
   type AddReferencedNodeOptions,
   type DecisionEntry,
+  type SearchResult,
   type ElementProperties,
   type ElementPropertiesPatch,
   type ModelProperties,
@@ -71,6 +72,12 @@ import { uuid } from '../ids.ts';
  * ou null. `bkm` est le nom court du contrat ; le fichier dit
  * `businessKnowledgeModel`.
  */
+/** Casse et accents ignorés : « categorie » trouve « Catégorie client ». */
+function foldForSearch(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().trim();
+}
+
 function referencedKindOf(nature: string): ReferencedKind | null {
   switch (nature) {
   case 'inputData': return 'inputData';
@@ -106,6 +113,7 @@ function View(props: {
   strokeStyles: ReadonlyMap<string, 'dashed' | 'dotted'>;
   fitKey: number;
   onSelectionChange: (ids: string[]) => void;
+  requestedSelection: { ids: readonly string[]; seq: number } | null;
   viewApi: React.MutableRefObject<DrdViewApi | null>;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   openedDecision: any | null;
@@ -147,6 +155,7 @@ function View(props: {
           strokeStyles={props.strokeStyles}
           fitKey={props.fitKey}
           onSelectionChange={props.onSelectionChange}
+          requestedSelection={props.requestedSelection}
           apiRef={props.viewApi}
           readOnly={props.readOnly}
           onOpenTable={props.onOpenTable}
@@ -208,6 +217,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   #readOnly = false;
   /** Incrémenté à chaque `setXml` réussi : la vue se cadre sur le dessin. */
   #fitKey = 0;
+  #requestedSelection: { ids: readonly string[]; seq: number } | null = null;
 
   constructor() {
     super();
@@ -280,6 +290,9 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
         // appartiennent au document précédent
         this.#strokeStyles = new Map();
         this.#selectedIds = [];
+        // sinon la vue neuve rejouerait au montage la sélection demandée
+        // sur l'ancien document
+        this.#requestedSelection = null;
         // on n'annule pas l'ouverture d'un fichier
         this.#undoStack = [];
         this.#redoStack = [];
@@ -468,6 +481,59 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
         aTable: d.expression?.__$$element === 'decisionTable'
       }));
   }
+  search(texte: string): SearchResult[] {
+    const definitions = this.#openState('search').model.definitions;
+    const wanted = foldForSearch(texte ?? '');
+    const out: SearchResult[] = [];
+    for (const element of definitions.drgElement ?? []) {
+      const label = String(element['@_name'] ?? '');
+      if (!foldForSearch(label).includes(wanted)) {
+        continue;
+      }
+      const slug = referenceOf(definitions, element)?.cle;
+      out.push(slug === undefined
+        ? { label, elementId: element['@_id'] }
+        : { slug, label, elementId: element['@_id'] });
+    }
+    return out;
+  }
+
+  select(slugOrId: string): void {
+    const operation = 'select';
+    const definitions = this.#openState(operation).model.definitions;
+    const elements = definitions.drgElement ?? [];
+    // le slug carto d'abord (choix produit) : c'est l'identifiant que
+    // l'hôte manipule ; l'id DMN n'est qu'un repli pour les éléments
+    // non rattachés. Un même objet carto peut être posé plusieurs fois :
+    // on les sélectionne tous plutôt que d'en choisir un arbitrairement.
+    let ids = elements
+      .filter((e) => referenceOf(definitions, e)?.cle === slugOrId)
+      .map((e) => String(e['@_id']));
+    if (ids.length === 0) {
+      ids = elements.some((e) => e['@_id'] === slugOrId) ? [ slugOrId ] : [];
+    }
+    if (ids.length === 0) {
+      throw this.#fail('element_inconnu',
+        'No DMN element with slug or id ' + slugOrId + '.', operation);
+    }
+    const drawn = new Set(readDiagram(definitions).nodes.map((n) => n.id));
+    const selectable = ids.filter((id) => drawn.has(id));
+    if (selectable.length === 0) {
+      throw this.#fail('element_sans_forme',
+        'Element ' + slugOrId + ' has no shape in the diagram.', operation);
+    }
+    this.#requestedSelection = {
+      ids: selectable,
+      seq: (this.#requestedSelection?.seq ?? 0) + 1
+    };
+    // appliquée ici et pas seulement par la vue : `selection` et
+    // l'événement sont à jour dès le retour de select(), même avant le
+    // rendu ; la vue renverra les mêmes ids, dédoublonnés par
+    // #onSelectionChange (un seul événement)
+    this.#onSelectionChange(selectable);
+    this.#render();
+  }
+
 
   // ── API de propriétés (la grille de propriétés est celle de l'hôte)
 
@@ -1121,6 +1187,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
         strokeStyles={this.#strokeStyles}
         fitKey={this.#fitKey}
         onSelectionChange={this.#onSelectionChange}
+        requestedSelection={this.#requestedSelection}
         viewApi={this.#viewApi}
         openedDecision={opened ?? null}
         onCloseTable={this.#onCloseTable}

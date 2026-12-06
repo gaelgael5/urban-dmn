@@ -56,7 +56,7 @@ déclaration préalable (aucun `process` à déclarer) — gardé en CI par
 | `UrbanDmnError`, type `UrbanDmnErrorCode`, type `ErrorDetail` | erreurs typées |
 | `exportDmn(xml, requête)` | export sans élément, depuis un XML DMN (voir « Exports ») |
 | `ExportError`, types `ExportCapabilities`, `ExportFormat`, `ExportOptionSpec`, `ExportRequest`, `ExportResult`, `ExportWarning`, `ExportErrorCode` | exports, formes du standard urban-* |
-| types `UrbanDmnApi`, `UrbanDmnDelegates`, `AttachContext`, `HostObjectRef`, `HostObject`, `ObjectKey`, `ReferencedKind`, `AddReferencedNodeOptions`, `SetXmlOptions`, `UrbanDmnNodeStyle`, `UrbanDmnSummary`, `ReferenceEntry`, `SelectedElement`, `ViewDetail`, `DecisionEntry`, `ElementProperties`, `ElementPropertiesPatch`, `ElementPropertyName`, `ModelProperties`, `ModelPropertiesPatch`, `PropertyChoices` | formes échangées |
+| types `UrbanDmnApi`, `UrbanDmnDelegates`, `AttachContext`, `HostObjectRef`, `HostObject`, `ObjectKey`, `ReferencedKind`, `AddReferencedNodeOptions`, `SetXmlOptions`, `UrbanDmnNodeStyle`, `UrbanDmnSummary`, `ReferenceEntry`, `SelectedElement`, `ViewDetail`, `DecisionEntry`, `SearchResult`, `ElementProperties`, `ElementPropertiesPatch`, `ElementPropertyName`, `ModelProperties`, `ModelPropertiesPatch`, `PropertyChoices` | formes échangées |
 
 ## Attributs HTML
 
@@ -99,6 +99,8 @@ l'appelant avale l'exception.
 | `openDecisionTable(nodeId?)` | `Promise<string>` — id de la décision ouverte (par défaut : la première, de préférence à table de décision) ; se résout table affichée | `aucun_modele`, `aucune_decision`, `element_inconnu` |
 | `closeDecisionTable()` | `void` — retour au schéma ; sans effet si le schéma est affiché | — |
 | `decisions()` | `DecisionEntry[]` — `{ elementId, nom, aTable }` de chaque décision du modèle courant, dans l'ordre du modèle, dessinée ou non ; `elementId` va tel quel à `openDecisionTable` | `aucun_modele` |
+| `search(texte)` | `SearchResult[]` — `{ slug?, label, elementId }` de chaque élément du schéma (décision, donnée d'entrée, BKM, source de connaissance, service de décision) dont le nom contient `texte`, casse et accents ignorés, dans l'ordre du modèle, dessiné ou non ; `texte` vide : tous. `slug` = clé de l'objet carto rattaché (`urban:reference cle`), **absent** si l'élément n'est pas rattaché. Lecture seule : ni modification, ni événement | `aucun_modele` |
+| `select(slugOrId)` | `void` — sélectionne sur le schéma les éléments rattachés à l'objet carto `slugOrId` (tous, s'il est posé plusieurs fois), sinon l'élément d'id `slugOrId` ; remplace la sélection et émet `urban-dmn-selection` si elle change. Ni le modèle, ni le zoom, ni la position de la vue ne changent ; permis en lecture seule ; `selection` est à jour dès le retour | `aucun_modele`, `element_inconnu`, `element_sans_forme` (élément non dessiné) |
 | `getElementProperties(elementId)` | `ElementProperties` — voir « Propriétés des éléments et du modèle » | `aucun_modele`, `element_inconnu` |
 | `setElementProperties(elementId, patch)` | `boolean` — écriture partielle (`ElementPropertiesPatch`) ; `true` si le modèle a changé (un `urban-dmn-change`), `false` sinon (aucun événement) | `lecture_seule`, `aucun_modele`, `element_inconnu`, `propriete_inconnue`, `valeur_invalide` |
 | `getModelProperties()` | `ModelProperties` | `aucun_modele` |

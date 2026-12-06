@@ -237,6 +237,19 @@ export interface DecisionEntry {
   aTable: boolean;
 }
 
+/** An element found by `UrbanDmnApi.search`. */
+export interface SearchResult {
+  /**
+   * Key (`cle`) of the cartography object the element is attached to
+   * (`urban:reference`); absent when the element is not attached.
+   */
+  slug?: string;
+  /** Current display name of the element. */
+  label: string;
+  /** Id of the element in the file — accepted as is by `select`. */
+  elementId: string;
+}
+
 /** Options of `UrbanDmnApi.setXml`. */
 export interface SetXmlOptions {
   /**
@@ -335,6 +348,26 @@ export interface UrbanDmnApi {
    * model, saved or not. Lets the host ask which table to open.
    */
   decisions(): DecisionEntry[];
+
+  /**
+   * The diagram elements (decisions, input data, BKM, knowledge
+   * sources, decision services) whose name contains `texte`, ignoring
+   * case and accents, in model order; a blank `texte` lists them all.
+   * Reads only: no change to the model or the view, no event. Throws
+   * `aucun_modele`.
+   */
+  search(texte: string): SearchResult[];
+
+  /**
+   * Selects on the diagram the element(s) designated by `slugOrId`:
+   * first the elements attached to that cartography object (`slug`,
+   * every one if attached several times), else the element with that
+   * id. Emits `urban-dmn-selection` when the selection changes; the
+   * model, the zoom and the position of the view do not change. Allowed
+   * read-only. Throws `aucun_modele`, `element_inconnu`,
+   * `element_sans_forme` (element not drawn).
+   */
+  select(slugOrId: string): void;
 
   /**
    * Reads the properties of a diagram element (by id): which
