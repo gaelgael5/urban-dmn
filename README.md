@@ -77,6 +77,42 @@ editor.decisions();  // [{ elementId, nom, aTable }] — modèle courant, dessin
 editor.openDecisionTable(choix.elementId);
 ```
 
+## Rechercher et sélectionner un objet carto
+
+Même contrat que les autres composants urban-*. `search` cherche
+parmi les objets carto placés sur le schéma (éléments dessinés qui
+portent une `urban:reference`) ceux dont le libellé contient le
+texte, sans tenir compte de la casse ni des accents. `select` les
+sélectionne et les amène dans l'écran.
+
+```js
+const trouves = await editor.search("client");  // [{ cle, libelle }]
+editor.select(trouves[0].cle);                    // true, ou false si non placé
+```
+
+Pour filtrer sur ce que le composant ne connaît pas (propriétés,
+objets reliés dans le catalogue de l'hôte), le délégué `search` reçoit
+**tous** les objets placés, avec le verdict du composant (`trouve`),
+et rend les clés à garder, dans l'ordre voulu :
+
+```js
+editor.setXml(xml, { referencedObjects: [
+  { cle: "OBJ-42", nom: "Score de risque client", proprietes: { responsable: "X" } }
+] });
+editor.delegates = {
+  async search(texte, candidats) {
+    // c.objet : { cle, type, nom, proprietes } — ce que l'hôte a donné
+    return candidats
+      .filter((c) => c.trouve && c.objet.proprietes?.responsable === "X")
+      .map((c) => c.cle);
+  }
+};
+```
+
+Sans délégué, `candidats.filter((c) => c.trouve)` est exactement le
+résultat par défaut. Détail : [`docs/contrat.md`](docs/contrat.md),
+section « Délégués ».
+
 ## Propriétés (la grille de propriétés de l'hôte)
 
 L'éditeur n'a pas de panneau de propriétés interne : l'hôte affiche
@@ -96,10 +132,11 @@ editor.setModelProperties({ langageExpression: "https://www.omg.org/spec/DMN/202
 
 Une écriture qui change le modèle émet un `urban-dmn-change` et rend
 `true` ; sans changement, `false` et aucun événement. Un renommage
-met à jour les expressions FEEL qui citent l'élément. Valeur refusée :
-`UrbanDmnError` (`propriete_inconnue`, `valeur_invalide`…), rien
-n'est écrit. L'éditeur embarqué n'a pas d'annulation (Ctrl+Z) :
-l'historique, s'il en faut un, est à l'hôte. Détail :
+ne réécrit pas les expressions (texte libre) : seules les colonnes de
+table dont l'expression d'entrée est exactement l'ancien nom le
+suivent. Valeur refusée : `UrbanDmnError` (`propriete_inconnue`,
+`valeur_invalide`…), rien n'est écrit. Les écritures de l'hôte
+s'annulent comme les gestes de l'utilisateur (Ctrl+Z, Ctrl+Y). Détail :
 [`docs/contrat.md`](docs/contrat.md).
 
 ## Exports (standard urban-*)

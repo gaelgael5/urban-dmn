@@ -4,6 +4,63 @@ Politique de version : semver, sur la surface décrite par
 [`docs/contrat.md`](docs/contrat.md) — une rupture de ce contrat
 impose une version majeure et est annoncée ici.
 
+## 2.0.0 — non publiée
+
+**`search` et `select` prennent le contrat des autres composants
+urban-*** (urban-archimate, urban-bpmn…) : mêmes noms, mêmes formes,
+et le délégué `search`, par lequel l'hôte reprend la main sur la
+recherche pour filtrer sur ce que le composant ne connaît pas
+(propriétés des objets, objets reliés). Les deux méthodes publiées
+en 1.0.0 changent de forme : d'où la version majeure.
+
+### Ruptures — ce que l'hôte doit faire
+
+- **`search(texte)` est asynchrone** : il rend toujours
+  `Promise<ObjectMatch[]>`, avec ou sans délégué (un délégué peut
+  devoir aller chercher des données). → `await editor.search(texte)`.
+- **`search` rend `{ cle, libelle }`** (type `ObjectMatch`) au lieu de
+  `{ slug?, label, elementId }` ; le type `SearchResult` est retiré.
+  → Lire `cle` au lieu de `slug`, `libelle` au lieu de `label`.
+- **`search` ne rend plus que les objets carto placés** : les éléments
+  dessinés qui portent une `urban:reference`, un par clé (un objet posé
+  deux fois n'apparaît qu'une fois). Les éléments non rattachés et
+  ceux qui ne sont pas dessinés n'en font plus partie. → Pour lister
+  tous les éléments, passer par `decisions()` ou `references()`.
+- **Ordre de `search`** : d'abord les libellés qui commencent par le
+  texte, puis les autres ; dans chaque groupe, ordre alphabétique
+  (collation `fr`, numérique) puis clé — et non plus l'ordre du modèle.
+  Le libellé d'un élément sans nom est sa clé. → Rien à faire, sauf si
+  l'hôte comptait sur l'ordre du modèle.
+- **`search` ne lève plus `aucun_modele`** : sans modèle ouvert, il
+  rend `[]`. Un `texte` qui n'est pas une chaîne fait rejeter la
+  promesse avec un `TypeError`. → Retirer le `try` autour de l'appel.
+- **`select(cle)` rend un booléen et ne lève plus** : `false`, sans
+  rien changer, quand aucune forme ne porte la clé ou qu'aucun modèle
+  n'est ouvert (au lieu de `aucun_modele`, `element_inconnu`,
+  `element_sans_forme`). → Tester le retour au lieu d'attraper
+  l'erreur.
+- **`select` ne prend plus d'id d'élément** : seulement la clé d'un
+  objet carto (le repli sur l'id DMN est retiré). → Un hôte qui
+  sélectionnait un élément non rattaché par son id n'a plus de moyen
+  de le faire.
+- **`select` amène la sélection dans l'écran** (sans changer le zoom ;
+  la vue ne bouge pas si la sélection y est déjà), et **revient au
+  schéma** si une table de décision est affichée (`urban-dmn-view`
+  part alors). → Rien à faire.
+
+### Ajouts
+
+- **Délégué `search(texte, candidats)`** : appelé une fois par
+  recherche avec tous les objets placés (`SearchCandidate` :
+  `{ cle, libelle, trouve, objet }`), il rend les clés à garder, dans
+  l'ordre voulu. Clés inconnues et doublons ignorés ; un rejet est
+  propagé ; un retour qui n'est pas un tableau de chaînes donne un
+  `TypeError`. Sans délégué, rien ne change.
+- **`HostObject.proprietes`** (facultatif) : les propriétés de l'objet
+  chez l'hôte, opaques au composant. Données à `setXml`
+  (`referencedObjects`) ou `refreshReferencedNames`, elles sont rendues
+  au délégué `search` dans `objet` (type `CartographyObject`).
+
 ## 1.0.0 — 6 décembre 2026
 
 **L'éditeur est maintenant celui du composant**, et non plus l'éditeur
