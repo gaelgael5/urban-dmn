@@ -30,6 +30,7 @@
     </div>
     <div class="groupe" role="group" aria-label="Mode">
       <button id="bascule-lecture-seule">Lecture seule : non</button>
+      <button id="recadrer" title="fit() : recentre et agrandit le schéma">Recadrer</button>
     </div>
   </header>
   <div id="message"></div>
@@ -42,6 +43,11 @@
       <div id="objets-hote"></div>
       <h2 style="margin-top:14px">Sélection</h2>
       <p class="note" id="selection-info">Rien de sélectionné.</p>
+      <form id="selection-proprietes" hidden>
+        <label>Nom <input name="nom" autocomplete="off" /></label>
+        <label>Description <textarea name="description" rows="3"></textarea></label>
+        <button type="submit">Appliquer</button>
+      </form>
     </aside>
     <section class="editeurs">
       <div class="cadre">

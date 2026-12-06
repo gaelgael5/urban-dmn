@@ -93,6 +93,7 @@ l'appelant avale l'exception.
 | `refreshReferencedNames(objets)` | `number` — éléments renommés | `lecture_seule`, `aucun_modele` |
 | `setNodeStyle(elementId, style)` | `void` — couleurs écrites dans le DMNDI (elles voyagent dans le fichier) ; `traitStyle` est une présentation locale | `lecture_seule`, `aucun_modele`, `element_inconnu`, `element_sans_forme` |
 | `getNodeStyle(elementId)` | `UrbanDmnNodeStyle` | `aucun_modele`, `element_inconnu`, `element_sans_forme` |
+| `fit()` | `void` — recentre le schéma au milieu de la vue et ajuste le zoom pour que tout le dessin soit visible et lisible : un petit dessin est agrandi jusqu'à 200 %, un grand réduit jusqu'à 10 % ; même effet que le bouton « Tout afficher » ; sans effet quand la table est affichée ou le schéma vide | `aucun_modele` |
 | `getDiagramSvg()` | `Promise<string>` — le schéma en SVG (vignette de galerie), dessiné depuis le modèle comme l'export SVG : marche sur un élément caché ou jamais attaché | `aucun_modele` |
 | `getSummary()` | `UrbanDmnSummary` — compteurs + références, pour les cartes de galerie | `aucun_modele` |
 | `openDecisionTable(nodeId?)` | `Promise<string>` — id de la décision ouverte (par défaut : la première, de préférence à table de décision) ; se résout table affichée | `aucun_modele`, `aucune_decision`, `element_inconnu` |

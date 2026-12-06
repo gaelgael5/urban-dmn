@@ -316,6 +316,16 @@ export function wire(mod, { fixturesBase = './' } = {}) {
     basculeLectureSeule.classList.toggle('actif', prochain);
   });
 
+  /* ---- recadrage : fit() ---- */
+
+  document.getElementById('recadrer').addEventListener('click', () => {
+    try {
+      principal.fit();
+    } catch {
+      // aucun modèle ouvert : l'erreur est déjà affichée par urban-dmn-error
+    }
+  });
+
   /* ---- démarrage ---- */
 
   void chargerExemple('remise-accordee.dmn');

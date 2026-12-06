@@ -14,11 +14,10 @@
  */
 
 import type { UrbanDmnNodeStyle } from './contract/types.ts';
+import { uuid } from './ids.ts';
 
 function newId(): string {
-  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? '_' + crypto.randomUUID()
-    : '_style-' + Math.random().toString(36).slice(2);
+  return '_' + uuid();
 }
 
 /** `#rgb` ou `#rrggbb` → couleur DMNDI. */
