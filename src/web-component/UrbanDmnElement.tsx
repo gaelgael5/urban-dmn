@@ -104,7 +104,9 @@ function copyOf(value: Record<string, unknown>): Record<string, unknown> {
 
 /** Un objet carto placé sur le schéma, tel que search le voit. */
 interface PlacedObject extends ObjectMatch {
-  /** Type porté par la référence du fichier. */
+  /** Porte une `urban:reference` : `cle` est celle de l'objet carto. */
+  rattache: boolean;
+  /** Type porté par la référence du fichier (rattaché seulement). */
   type?: string;
 }
 
@@ -581,34 +583,53 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   }
 
   /**
-   * Les objets carto placés sur le schéma, un par clé, dans l'ordre des
-   * formes : la première forme d'un objet posé plusieurs fois donne son
-   * libellé. Un élément non rattaché n'a pas de clé carto : il n'est
-   * pas un objet pour search (choix du 6 décembre 2026, alignement sur
-   * le contrat des autres urban-*).
+   * Les éléments du schéma que search cherche, un par clé, dans l'ordre
+   * des formes : la première forme d'un objet posé plusieurs fois donne
+   * son libellé. Tous les éléments DRG dessinés, rattachés ou non —
+   * décision de Gael du 6 décembre 2026 (ticket ce21a07f) : on cherche
+   * un élément du schéma par son nom, et le rattachement est une
+   * information en plus, pas une condition pour être trouvé. La 2.0.0
+   * ne gardait que les rattachés, sur une lecture inexacte du contrat
+   * des autres urban-*.
+   *
+   * Clé : celle de l'objet carto si l'élément est rattaché, sinon son
+   * id DMN (règle d'urban-bpmn). Collision — un élément non rattaché
+   * dont l'id est la clé d'un objet carto placé : l'objet l'emporte,
+   * l'élément n'est pas désignable (règle du ticket, non résolue
+   * volontairement : un id DMN égal à une clé carto est un accident).
    */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   #placedObjects(definitions: any): PlacedObject[] {
     const byId = new Map<string, unknown>((definitions.drgElement ?? [])
       .map((e: { '@_id': unknown }) => [ String(e['@_id']), e ]));
+    const drawn = readDiagram(definitions).nodes
+      .filter((n) => byId.has(n.id))
+      .map((n) => {
+        const element = byId.get(n.id) as Record<string, unknown>;
+        return { id: n.id, element, ref: referenceOf(definitions, element) };
+      });
+    // les clés carto d'abord, pour que la règle de collision ne dépende
+    // pas de l'ordre des formes
+    const cartoKeys = new Set(drawn.flatMap((d) => d.ref ? [ d.ref.cle ] : []));
     const out: PlacedObject[] = [];
     const seen = new Set<string>();
-    for (const node of readDiagram(definitions).nodes) {
-      const element = byId.get(node.id);
-      const ref = element ? referenceOf(definitions, element) : undefined;
-      if (!ref || seen.has(ref.cle)) {
+    for (const { id, element, ref } of drawn) {
+      const cle = ref ? ref.cle : id;
+      if (seen.has(cle) || (!ref && cartoKeys.has(cle))) {
         continue;
       }
-      seen.add(ref.cle);
-      const name = String((element as Record<string, unknown>)['@_name'] ?? '');
-      out.push({ cle: ref.cle, libelle: name || ref.cle,
-        ...(ref.type !== undefined ? { type: ref.type } : {}) });
+      seen.add(cle);
+      const name = String(element['@_name'] ?? '');
+      out.push({ cle, libelle: name || cle, rattache: ref !== null,
+        ...(ref?.type !== undefined ? { type: ref.type } : {}) });
     }
     return out;
   }
 
   #candidate(object: PlacedObject, trouve: boolean): SearchCandidate {
-    const host = this.#hostObjects.get(object.cle);
+    // un id DMN n'est pas une clé d'objet de l'hôte : pas de données
+    // de l'hôte pour un non rattaché, même si les chaînes coïncident
+    const host = object.rattache ? this.#hostObjects.get(object.cle) : undefined;
     const type = host?.type ?? object.type;
     const objet: CartographyObject = {
       cle: object.cle,
@@ -617,7 +638,8 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       ...(host?.proprietes !== undefined
         ? { proprietes: copyOf(host.proprietes) } : {})
     };
-    return { cle: object.cle, libelle: object.libelle, trouve, objet };
+    return { cle: object.cle, libelle: object.libelle, trouve,
+      rattache: object.rattache, objet };
   }
 
   #rememberHostObjects(objects: ReadonlyArray<HostObject>): void {
@@ -641,14 +663,18 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     const definitions = this.#state.model.definitions;
     const byId = new Map<string, unknown>((definitions.drgElement ?? [])
       .map((e: { '@_id': unknown }) => [ String(e['@_id']), e ]));
+    const nodes = readDiagram(definitions).nodes.filter((n) => byId.has(n.id));
     // toutes les formes de l'objet : un objet posé plusieurs fois est
-    // sélectionné partout plutôt qu'à une place choisie arbitrairement
-    const ids = readDiagram(definitions).nodes
-      .filter((n) => {
-        const element = byId.get(n.id);
-        return element !== undefined && referenceOf(definitions, element)?.cle === cle;
-      })
+    // sélectionné partout plutôt qu'à une place choisie arbitrairement.
+    // La clé carto d'abord (elle l'emporte en cas de collision avec un
+    // id), puis l'id DMN : la clé que search rend pour un élément non
+    // rattaché (ticket ce21a07f) ; un rattaché reste désignable par son id
+    let ids = nodes
+      .filter((n) => referenceOf(definitions, byId.get(n.id))?.cle === cle)
       .map((n) => n.id);
+    if (ids.length === 0) {
+      ids = nodes.filter((n) => n.id === cle).map((n) => n.id);
+    }
     if (ids.length === 0) {
       return false;
     }

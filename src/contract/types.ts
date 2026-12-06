@@ -37,9 +37,11 @@ export interface HostObject extends HostObjectRef {
 }
 
 /**
- * A cartography object as the component knows it: its key, its type,
- * its name and the host's properties, when the host gave them. Same
- * shape as in the other urban-* components.
+ * An object as the component knows it: its key, its type, its name and
+ * the host's properties, when the host gave them. Same shape as in the
+ * other urban-* components. For an element that is not attached
+ * (`SearchCandidate.rattache` false), `cle` is the DMN element id, and
+ * there is no `type` nor `proprietes`.
  */
 export interface CartographyObject extends HostObjectRef {
   nom?: string;
@@ -55,7 +57,11 @@ export interface CartographyObject extends HostObjectRef {
 
 /** An object found by `UrbanDmnApi.search`. */
 export interface ObjectMatch {
-  /** Key of the cartography object — accepted as is by `select`. */
+  /**
+   * Key of the cartography object the element is attached to
+   * (`urban:reference`), otherwise the id of the DMN element (same
+   * rule as urban-bpmn). Accepted as is by `select`.
+   */
   cle: ObjectKey;
   /** Its drawn name, or the key when the element has no name. */
   libelle: string;
@@ -66,9 +72,18 @@ export interface SearchCandidate extends ObjectMatch {
   /** Verdict of the component's own search: its label contains the text. */
   trouve: boolean;
   /**
+   * True when the element carries an `urban:reference`: `cle` is then
+   * the key of a cartography object; false when `cle` is the DMN
+   * element id. Says it explicitly: neither the shape of the key nor
+   * the absence of `objet.type` (optional for an attached element)
+   * tells it.
+   */
+  rattache: boolean;
+  /**
    * Live data of the object: the reference read from the file, plus
    * what the host gave last for it (`referencedObjects` of `setXml`,
-   * `refreshReferencedNames`). A copy: changing it changes nothing.
+   * `refreshReferencedNames`). For an unattached element, only its id
+   * (`cle`) and name. A copy: changing it changes nothing.
    */
   objet: CartographyObject;
 }
@@ -128,10 +143,12 @@ export interface UrbanDmnDelegates {
   /**
    * Takes over `search(texte)`, to filter on what the component does
    * not know (host properties, linked objects…). Called once per
-   * search with EVERY placed object: first those the component found
+   * search with EVERY searched element, attached or not (see
+   * `SearchCandidate.rattache`): first those the component found
    * (`trouve: true`), in the order it would return them, then the
    * others by label then key. Returns the keys to keep, in the wanted
-   * order; unknown keys and duplicates are ignored. A rejection
+   * order (cartography keys or element ids, as in `cle`); unknown keys
+   * and duplicates are ignored. A rejection
    * rejects `search`; anything but an array of strings rejects it with
    * a `TypeError`.
    */
@@ -394,14 +411,19 @@ export interface UrbanDmnApi {
   decisions(): DecisionEntry[];
 
   /**
-   * The cartography objects placed on the diagram (elements carrying
-   * an `urban:reference`; unattached elements, annotations and links
-   * are left out) whose label contains `texte`, ignoring case and
-   * accents. One entry per object, even when placed several times
-   * (the first shape gives the label). Order: labels starting with the
+   * The elements drawn on the diagram (decisions, input data, BKM,
+   * knowledge sources, decision services), attached to a cartography
+   * object or not, whose label contains `texte`, ignoring case and
+   * accents. Annotations, links and undrawn elements are left out.
+   * Key: the cartography object's key for an attached element, else
+   * the DMN element id; when an unattached element's id equals the key
+   * of a placed cartography object, the object wins and that element
+   * is not listed. One entry per key, even when drawn several times
+   * (the first shape gives the label). Label: the drawn name, or the
+   * key when the element has no name. Order: labels starting with the
    * text first, then the others; within each group by label (French
-   * collation, numeric) then key. A blank text lists every placed
-   * object; no model open: an empty list. The `search` delegate, when
+   * collation, numeric) then key. A blank text lists every searched
+   * element; no model open: an empty list. The `search` delegate, when
    * given, decides the result. Reads only: no change, no event.
    * Rejects with a `TypeError` when `texte` is not a string.
    */
@@ -409,11 +431,12 @@ export interface UrbanDmnApi {
 
   /**
    * Selects every shape of the cartography object `cle` on the
-   * diagram (returning to the diagram first if a decision table is
-   * shown) and scrolls it into the view without changing the zoom.
+   * diagram, or, when no shape carries that key, the shapes of the
+   * element whose DMN id is `cle`, attached or not (returning to the
+   * diagram first if a decision table is shown) and scrolls it into the view without changing the zoom.
    * Emits `urban-dmn-selection` when the selection changes, like a
    * click. Allowed read-only. Returns false, changing nothing, when no
-   * shape carries that key or no model is open.
+   * drawn element matches `cle` or no model is open.
    */
   select(cle: ObjectKey): boolean;
 

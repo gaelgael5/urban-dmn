@@ -1,9 +1,10 @@
-# Contrat du composant `<urban-dmn>` — v3
+# Contrat du composant `<urban-dmn>` — v4
 
 Ce document **fige** la surface publique du composant à partir de la
-version **2.0.0** — l'éditeur maison de la 1.0.0 (qui remplaçait
+version **3.0.0** — l'éditeur maison de la 1.0.0 (qui remplaçait
 l'éditeur Apache KIE des versions 0.x), avec `search` et `select`
-alignés sur les autres composants urban-* (ruptures listées dans
+alignés sur les autres composants urban-* en 2.0.0 et étendus aux
+éléments non rattachés en 3.0.0 (ruptures listées dans
 `CHANGELOG.md`). Il fait
 foi :
 
@@ -22,8 +23,8 @@ document. En cas de doute, la description donnée ici l'emporte.
 
 | Changement | Version |
 |---|---|
-| Correctif sans effet sur la surface | patch (2.0.**x**) |
-| Ajout : méthode, propriété, événement, code d'erreur, champ de `detail`, variable CSS, délégué facultatif | mineure (2.**x**.0) |
+| Correctif sans effet sur la surface | patch (3.0.**x**) |
+| Ajout : méthode, propriété, événement, code d'erreur, champ de `detail`, variable CSS, délégué facultatif | mineure (3.**x**.0) |
 | Suppression ou renommage de l'un d'eux, changement de type, de sens ou de moment d'émission, nouveau délégué obligatoire | **majeure** (**x**.0.0) |
 
 Chaque version est consignée dans `CHANGELOG.md`, et une rupture y
@@ -101,8 +102,8 @@ l'appelant avale l'exception.
 | `openDecisionTable(nodeId?)` | `Promise<string>` — id de la décision ouverte (par défaut : la première, de préférence à table de décision) ; se résout table affichée | `aucun_modele`, `aucune_decision`, `element_inconnu` |
 | `closeDecisionTable()` | `void` — retour au schéma ; sans effet si le schéma est affiché | — |
 | `decisions()` | `DecisionEntry[]` — `{ elementId, nom, aTable }` de chaque décision du modèle courant, dans l'ordre du modèle, dessinée ou non ; `elementId` va tel quel à `openDecisionTable` | `aucun_modele` |
-| `search(texte)` | `Promise<ObjectMatch[]>` — `{ cle, libelle }` de chaque **objet carto placé** sur le schéma (élément dessiné qui porte une `urban:reference`) dont le libellé contient `texte`, casse et accents ignorés. Le libellé est le nom dessiné, ou la clé pour un élément sans nom ; un objet posé plusieurs fois n'apparaît qu'une fois (sa première forme donne le libellé). Sont exclus : les éléments non rattachés, non dessinés, les annotations et les liens. Ordre : d'abord les libellés qui **commencent** par `texte`, puis les autres ; dans chaque groupe, libellé (collation `fr`, numérique : « V2 » avant « V10 ») puis clé. `texte` vide : tous les objets placés ; aucun modèle ouvert : `[]`. Avec le délégué `search`, c'est lui qui décide (voir « Délégués »). Lecture seule : ni modification, ni événement | rejet `TypeError` si `texte` n'est pas une chaîne ; rejet du délégué propagé |
-| `select(cle)` | `boolean` — sélectionne **toutes les formes** de l'objet carto `cle` sur le schéma (le schéma est la seule vue qui place des objets : une table ouverte se referme d'abord, avec `urban-dmn-view`), remplace la sélection et émet `urban-dmn-selection` si elle change, comme un clic ; `selection` est à jour dès le retour. Amène la sélection dans l'écran **sans changer le zoom** (la vue ne bouge pas si elle y est déjà). Rend `false`, sans rien changer, quand aucune forme ne porte cette clé (objet inconnu, non dessiné, ou id d'élément non rattaché) ou qu'aucun modèle n'est ouvert. Le modèle ne change pas ; permis en lecture seule | — |
+| `search(texte)` | `Promise<ObjectMatch[]>` — `{ cle, libelle }` de chaque **élément dessiné** sur le schéma (décision, donnée d'entrée, BKM, source de connaissance, service de décision), **rattaché ou non** à un objet carto, dont le libellé contient `texte`, casse et accents ignorés. **Clé** : celle de l'objet carto (`urban:reference cle`) si l'élément est rattaché, sinon l'**id DMN** de l'élément (règle d'urban-bpmn). **Libellé** : le nom dessiné, ou la clé pour un élément sans nom. Une entrée par clé : un objet ou un élément dessiné plusieurs fois n'apparaît qu'une fois (sa première forme donne le libellé). **Collision** : si l'id d'un élément non rattaché est la clé d'un objet carto placé, l'objet l'emporte et cet élément n'est ni cherché ni désignable. Sont exclus : les éléments non dessinés, les annotations et les liens. Ordre : d'abord les libellés qui **commencent** par `texte`, puis les autres ; dans chaque groupe, libellé (collation `fr`, numérique : « V2 » avant « V10 ») puis clé. `texte` vide : tous ; aucun modèle ouvert : `[]`. Avec le délégué `search`, c'est lui qui décide (voir « Délégués »). Lecture seule : ni modification, ni événement | rejet `TypeError` si `texte` n'est pas une chaîne ; rejet du délégué propagé |
+| `select(cle)` | `boolean` — sélectionne **toutes les formes** de l'objet carto `cle` sur le schéma ; s'il n'y en a aucune, les formes de l'élément dont l'**id DMN** est `cle`, rattaché ou non (le schéma est la seule vue qui place des objets : une table ouverte se referme d'abord, avec `urban-dmn-view`), remplace la sélection et émet `urban-dmn-selection` si elle change, comme un clic ; `selection` est à jour dès le retour. Amène la sélection dans l'écran **sans changer le zoom** (la vue ne bouge pas si elle y est déjà). Rend `false`, sans rien changer, quand aucun élément dessiné ne répond à `cle` (inconnu, ou non dessiné) ou qu'aucun modèle n'est ouvert. Le modèle ne change pas ; permis en lecture seule | — |
 | `getElementProperties(elementId)` | `ElementProperties` — voir « Propriétés des éléments et du modèle » | `aucun_modele`, `element_inconnu` |
 | `setElementProperties(elementId, patch)` | `boolean` — écriture partielle (`ElementPropertiesPatch`) ; `true` si le modèle a changé (un `urban-dmn-change`), `false` sinon (aucun événement) | `lecture_seule`, `aucun_modele`, `element_inconnu`, `propriete_inconnue`, `valeur_invalide` |
 | `getModelProperties()` | `ModelProperties` | `aucun_modele` |
@@ -273,9 +274,15 @@ que les autres composants urban-*.
 
 - **Absent** : `search` fait tout lui-même (voir « Méthodes »).
 - **Présent** : appelé **une fois** par `search(texte)`, avec **tous**
-  les objets placés (`SearchCandidate[]`), pas seulement ceux trouvés.
+  les éléments cherchés, rattachés ou non (`SearchCandidate[]`), pas
+  seulement ceux trouvés.
   Aucun modèle ouvert : il n'est pas appelé, et `search` rend `[]`.
-- **Candidats** : `{ cle, libelle, trouve, objet }`. `trouve` est le
+- **Candidats** : `{ cle, libelle, trouve, rattache, objet }`.
+  `rattache` dit si l'élément porte une `urban:reference` : `cle` est
+  alors la clé d'un objet carto, sinon c'est l'id DMN de l'élément.
+  L'hôte n'a pas à le deviner d'après la forme de la clé, ni d'après
+  l'absence de `type` (facultatif aussi pour un élément rattaché).
+  `trouve` est le
   verdict du composant (le libellé contient le texte ; `true` pour
   tous si le texte est vide). Ordre : d'abord les `trouve: true`, dans
   l'ordre que `search` rendrait seul, puis les autres par libellé
@@ -285,11 +292,13 @@ que les autres composants urban-*.
   ce que le composant sait de l'objet — la référence du fichier, et
   les derniers `HostObject` donnés pour cette clé par `setXml`
   (`referencedObjects`) ou `refreshReferencedNames`, `proprietes`
-  comprises. Les liens DMN ne sont pas des objets carto : aucun
+  comprises. Pour un élément non rattaché : `{ cle, nom }` seulement
+  (son id et son nom). Les liens DMN ne sont pas des objets carto : aucun
   candidat ne porte `source` / `cible`. Pour suivre des relations,
   l'hôte part de la clé dans son propre catalogue. C'est une copie :
   la modifier ne change rien.
-- **Réponse** : la liste des clés à garder, dans l'ordre voulu ;
+- **Réponse** : la liste des clés à garder (clés d'objets carto ou ids
+  d'éléments, comme `cle`), dans l'ordre voulu ;
   `search` rend les `{ cle, libelle }` dans cet ordre. Une clé qui ne
   désigne aucun objet placé est ignorée ; un doublon ne compte qu'une
   fois (la première place compte).
