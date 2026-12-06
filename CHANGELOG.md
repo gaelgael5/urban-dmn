@@ -22,6 +22,12 @@ impose une version majeure et est annoncée ici.
   aucun `urban-dmn-change`), l'hôte peut donc afficher ses lecteurs
   avec son style. Une couleur (`fond`, `trait`, `police`), écrite dans
   le DMNDI, fait toujours refuser le style entier avec `lecture_seule`.
+- **`addReferencedNode` sans position juste après
+  `closeDecisionTable()`** pose le nœud au centre de la vue réelle du
+  schéma. La taille de la vue était lue chez React Flow, qui n'avait
+  pas encore remesuré le schéma réaffiché (taille de repli) : le nœud
+  arrivait loin du centre. Elle est maintenant mesurée au moment de
+  l'appel.
 
 ## 3.0.0 — 6 décembre 2026
 

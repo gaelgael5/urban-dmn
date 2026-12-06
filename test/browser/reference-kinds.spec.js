@@ -161,6 +161,23 @@ describe('nœud de l’hôte sans position (addReferencedNode)', () => {
     expect(Math.abs(r.top + r.height / 2 - (v.top + v.height / 2))).toBeLessThan(3);
   });
 
+  it('test_sans_position_juste_apres_closedecisiontable_au_centre', async () => {
+    // ticket e1bfc780 : le schéma, masqué pendant la table, n'est pas
+    // encore réaffiché quand l'hôte pose dans le même tour
+    await monterLoin();
+    await element.openDecisionTable('_remise');
+    element.closeDecisionTable();
+    const id = element.addReferencedNode({ cle: 'OBJ-T', nom: 'Après la table' });
+    const node = await until(() =>
+      element.shadowRoot.querySelector(`.react-flow__node[data-id="${ id }"]`));
+    await until(() => node.getBoundingClientRect().width > 0);
+    const r = node.getBoundingClientRect();
+    const v = element.shadowRoot.querySelector('.react-flow__pane').getBoundingClientRect();
+    // à une demi-largeur de nœud près (critère du ticket)
+    expect(Math.abs(r.left + r.width / 2 - (v.left + v.width / 2))).toBeLessThan(r.width / 2);
+    expect(Math.abs(r.top + r.height / 2 - (v.top + v.height / 2))).toBeLessThan(r.height / 2);
+  });
+
   it('test_avec_position_exactement_a_la_position', async () => {
     await monterLoin();
     const id = element.addReferencedNode({ cle: 'OBJ-P', position: { x: 640, y: 260 } });
