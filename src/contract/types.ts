@@ -349,8 +349,8 @@ export interface UrbanDmnApi {
   readOnly: boolean;
 
   /**
-   * Creates an Input Data (or Knowledge Source) attached to a host
-   * object: the element carries the object's key as an
+   * Creates an Input Data (default), Knowledge Source, Decision or BKM
+   * (`options.kind`) attached to a host object: the element carries the object's key as an
    * `<urban:reference>` extension, which survives save and reopen.
    * Returns the id of the created DMN element.
    */
@@ -360,10 +360,12 @@ export interface UrbanDmnApi {
   references(): ReferenceEntry[];
 
   /**
-   * Sets (or replaces) the host reference of an EXISTING Input Data
-   * or Knowledge Source — the programmatic face of the « Rattacher »
-   * command. Renames the element when `nom` is given. One reference
-   * at most per element.
+   * Sets (or replaces) the host reference of an EXISTING Input Data,
+   * Knowledge Source, Decision or BKM (`ReferencedKind`) — the
+   * programmatic face of the « Rattacher » command. Renames the
+   * element when `nom` is given. One reference at most per element.
+   * Throws `element_non_rattachable` for any other element (decision
+   * service, text annotation), `element_inconnu`, `lecture_seule`.
    */
   setElementReference(
     elementId: string, objet: HostObjectRef & { nom?: string }): void;
@@ -451,8 +453,11 @@ export interface UrbanDmnApi {
    * Writes some properties of an element; the others are kept.
    * Returns true when the model changed (one `urban-dmn-change`),
    * false when every value was already in place (no event). A
-   * rename updates the FEEL expressions that use the name, like a
-   * rename in the editor. Throws `element_inconnu`,
+   * rename does NOT rewrite the expressions that cite the element
+   * (they are free text that describes; nothing is executed): only
+   * the element's variable, its expression label and the decision
+   * table input columns whose expression is exactly the old name
+   * follow, like a rename in the editor. Throws `element_inconnu`,
    * `propriete_inconnue` (not a property of this nature),
    * `valeur_invalide` (empty name, unknown data type…),
    * `lecture_seule` — nothing is written then.
@@ -486,7 +491,10 @@ export interface UrbanDmnApi {
    * into the DMNDI style of the node's shape — they travel in the
    * file; `traitStyle` is presentation-only. A partial style only
    * touches what it names. Throws if the element has no shape in
-   * the diagram.
+   * the diagram. Read-only: a style with `traitStyle` alone is
+   * applied (presentation, no `urban-dmn-change`, nothing written);
+   * any color (`fond`, `trait`, `police`) is refused with
+   * `lecture_seule`, and nothing of that style is applied.
    */
   setNodeStyle(elementId: string, style: UrbanDmnNodeStyle): void;
 

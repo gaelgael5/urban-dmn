@@ -4,7 +4,32 @@ Politique de version : semver, sur la surface décrite par
 [`docs/contrat.md`](docs/contrat.md) — une rupture de ce contrat
 impose une version majeure et est annoncée ici.
 
-## 3.0.0 — non publiée
+## 3.0.1 — non publiée
+
+### Corrections
+
+- **Contrat aligné sur le code** (commentaires des types livrés,
+  README) : `setElementReference` accepte une Input Data, une
+  Knowledge Source, une Decision ou un BKM (et lève
+  `element_non_rattachable` pour un service de décision ou une
+  annotation) ; `addReferencedNode` crée les quatre natures ; un
+  renommage par `setElementProperties` ne réécrit pas les expressions
+  qui citent l'élément (comportement de la 1.0.0, que le commentaire
+  de `types.d.ts` contredisait encore). Aucun changement de
+  comportement.
+- **`setNodeStyle` en lecture seule accepte le style de trait seul**
+  (`traitStyle`) : c'est de la présentation (rien dans le fichier,
+  aucun `urban-dmn-change`), l'hôte peut donc afficher ses lecteurs
+  avec son style. Une couleur (`fond`, `trait`, `police`), écrite dans
+  le DMNDI, fait toujours refuser le style entier avec `lecture_seule`.
+- **`addReferencedNode` sans position juste après
+  `closeDecisionTable()`** pose le nœud au centre de la vue réelle du
+  schéma. La taille de la vue était lue chez React Flow, qui n'avait
+  pas encore remesuré le schéma réaffiché (taille de repli) : le nœud
+  arrivait loin du centre. Elle est maintenant mesurée au moment de
+  l'appel.
+
+## 3.0.0 — 6 décembre 2026
 
 **`search` et `select` acceptent aussi les éléments non rattachés** à
 un objet carto. La 2.0.0 ne cherchait que les éléments rattachés, sur

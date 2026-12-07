@@ -814,12 +814,20 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
    */
   setNodeStyle(elementId: string, style: UrbanDmnNodeStyle): void {
     const operation = 'setNodeStyle';
-    this.#assertWritable(operation);
+    const { fond, trait, police, traitStyle } = style;
+    const colors = fond !== undefined || trait !== undefined
+      || police !== undefined;
+    // les couleurs s'écrivent dans le DMNDI (le fichier) : refusées en
+    // lecture seule. traitStyle n'est que de la présentation (ni XML,
+    // ni historique, ni urban-dmn-change) : admis, pour que l'hôte
+    // affiche ses lecteurs avec son style (ticket 2e789648). Un style
+    // qui mêle les deux est refusé en entier — rien d'appliqué à moitié
+    if (colors) {
+      this.#assertWritable(operation);
+    }
     const state = this.#openState(operation);
     this.#assertShape(state.model, elementId, operation);
-    const { fond, trait, police, traitStyle } = style;
-    if (fond !== undefined || trait !== undefined
-      || police !== undefined) {
+    if (colors) {
       this.#mutateModel((model) => {
         setDmndiStyleOn(model.definitions, elementId,
           { fond, trait, police });

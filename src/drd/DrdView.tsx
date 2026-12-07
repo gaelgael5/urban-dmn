@@ -25,6 +25,7 @@ import ReactFlow, {
   useNodesInitialized,
   useReactFlow,
   useStore,
+  useStoreApi,
   type Connection,
   type Edge,
   type EdgeChange,
@@ -300,11 +301,30 @@ function FitOnOpen({ fitKey, probe }: {
   return null;
 }
 
+/**
+ * Size of the diagram view, measured in the DOM at call time rather
+ * than read from React Flow's store: right after `closeDecisionTable()`
+ * the diagram layer is still hidden (React renders later) and the
+ * store holds a stale or fallback size (500 × 500) — the centre came
+ * out wrong (ticket e1bfc780). A hidden layer takes, once shown, the
+ * whole box of its parent (`width/height: 100%`): that box is measured
+ * instead.
+ */
+function measureView(domNode: HTMLElement | null): { width: number; height: number } {
+  const own = domNode?.getBoundingClientRect();
+  if (own && own.width > 0 && own.height > 0) {
+    return own;
+  }
+  const parent = domNode?.closest('.urban-dmn-editor-layer')?.parentElement
+    ?.getBoundingClientRect();
+  return parent ?? { width: 0, height: 0 };
+}
+
 function useViewCenter() {
   const flow = useReactFlow();
-  const width = useStore((s) => s.width);
-  const height = useStore((s) => s.height);
+  const store = useStoreApi();
   return React.useCallback((w: number, h: number) => {
+    const { width, height } = measureView(store.getState().domNode);
     if (width === 0 || height === 0) {
       return null;
     }
@@ -313,7 +333,7 @@ function useViewCenter() {
       x: Math.round((width / 2 - x) / zoom - w / 2),
       y: Math.round((height / 2 - y) / zoom - h / 2)
     };
-  }, [ flow, width, height ]);
+  }, [ flow, store ]);
 }
 
 function ApiBridge({ apiRef }: { apiRef: DrdViewProps['apiRef'] }) {

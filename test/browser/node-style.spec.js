@@ -121,4 +121,45 @@ describe('styles de nœud (DMNDI)', () => {
     element.setNodeStyle('_montant', { traitStyle: 'solid' });
     expect(element.getNodeStyle('_montant').traitStyle).toBeUndefined();
   });
+
+  it('test_lecture_seule_traitstyle_seul_applique_sans_modification', async () => {
+    // ticket 2e789648 : le motif de trait est de la présentation
+    let changes = 0;
+    element.addEventListener('urban-dmn-change', () => changes++);
+    element.readOnly = true;
+    const xml = element.getXml();
+    element.setNodeStyle('_montant', { traitStyle: 'dashed' });
+    expect(element.getNodeStyle('_montant').traitStyle).toBe('dashed');
+    await until(() => {
+      const target = nodeOf('_montant')?.querySelector('rect, path');
+      return target && getComputedStyle(target).strokeDasharray !== 'none';
+    });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(changes).toBe(0);
+    expect(element.getXml()).toBe(xml);
+  });
+
+  it('test_lecture_seule_couleur_refusee_rien_applique', () => {
+    element.readOnly = true;
+    const xml = element.getXml();
+    for (const style of [ { fond: '#ff0000' }, { traitStyle: 'dotted', trait: '#00ff00' } ]) {
+      let code = null;
+      try {
+        element.setNodeStyle('_montant', style);
+      } catch (e) {
+        code = e.code;
+      }
+      expect(code).toBe('lecture_seule');
+    }
+    expect(element.getXml()).toBe(xml);
+    expect(element.getNodeStyle('_montant').traitStyle).toBeUndefined();
+  });
+
+  it('test_hors_lecture_seule_couleurs_et_trait_inchanges', () => {
+    let changes = 0;
+    element.addEventListener('urban-dmn-change', () => changes++);
+    element.setNodeStyle('_montant', { fond: '#ff0000', traitStyle: 'dotted' });
+    expect(element.getNodeStyle('_montant')).toMatchObject({ fond: '#ff0000', traitStyle: 'dotted' });
+    expect(changes).toBe(1);
+  });
 });

@@ -100,6 +100,27 @@ describe('Decision et BKM rattachables', () => {
     expect(element.references().map((r) => r.cle).sort()).toEqual([ 'B-1', 'D-1' ]);
   });
 
+  it('test_setelementreference_natures_admises_les_quatre_seulement', async () => {
+    // ticket 7a75542e : le contrat dit exactement ce que fait le code
+    await monter(proprietes, '_remise');
+    for (const id of [ '_montant', '_politique', '_remise', '_bareme' ]) {
+      element.setElementReference(id, { cle: 'OBJ' + id });
+    }
+    expect(element.references().map((r) => r.elementId).sort())
+      .toEqual([ '_bareme', '_montant', '_politique', '_remise' ]);
+    const xml = element.getXml();
+    for (const id of [ '_service', '_note' ]) {
+      let code = null;
+      try {
+        element.setElementReference(id, { cle: 'X' });
+      } catch (e) {
+        code = e.code;
+      }
+      expect(code, id).toBe('element_non_rattachable');
+    }
+    expect(element.getXml()).toBe(xml);
+  });
+
   it('test_rouvert_decision_et_bkm_gardent_leur_reference_et_sont_renommes', async () => {
     await monter(proprietes, '_remise');
     element.setElementReference('_remise', { cle: 'D-1' });
@@ -138,6 +159,23 @@ describe('nœud de l’hôte sans position (addReferencedNode)', () => {
     const v = element.shadowRoot.querySelector('.react-flow__pane').getBoundingClientRect();
     expect(Math.abs(r.left + r.width / 2 - (v.left + v.width / 2))).toBeLessThan(3);
     expect(Math.abs(r.top + r.height / 2 - (v.top + v.height / 2))).toBeLessThan(3);
+  });
+
+  it('test_sans_position_juste_apres_closedecisiontable_au_centre', async () => {
+    // ticket e1bfc780 : le schéma, masqué pendant la table, n'est pas
+    // encore réaffiché quand l'hôte pose dans le même tour
+    await monterLoin();
+    await element.openDecisionTable('_remise');
+    element.closeDecisionTable();
+    const id = element.addReferencedNode({ cle: 'OBJ-T', nom: 'Après la table' });
+    const node = await until(() =>
+      element.shadowRoot.querySelector(`.react-flow__node[data-id="${ id }"]`));
+    await until(() => node.getBoundingClientRect().width > 0);
+    const r = node.getBoundingClientRect();
+    const v = element.shadowRoot.querySelector('.react-flow__pane').getBoundingClientRect();
+    // à une demi-largeur de nœud près (critère du ticket)
+    expect(Math.abs(r.left + r.width / 2 - (v.left + v.width / 2))).toBeLessThan(r.width / 2);
+    expect(Math.abs(r.top + r.height / 2 - (v.top + v.height / 2))).toBeLessThan(r.height / 2);
   });
 
   it('test_avec_position_exactement_a_la_position', async () => {
