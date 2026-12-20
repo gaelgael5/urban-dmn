@@ -64,14 +64,14 @@ const SHAPES = 10;
 
 /** Résultat par défaut de search('') : tout, par libellé puis clé. */
 const TOUS = [
-  { cle: 'OBJ-CLIENT', libelle: 'Catégorie client' },
-  { cle: 'V2', libelle: 'Client V2' },
-  { cle: 'V10', libelle: 'Client V10' },
-  { cle: 'DBL-A', libelle: 'Doublon' },
-  { cle: 'DBL-B', libelle: 'Doublon' },
-  { cle: 'OBJ-SANS-NOM', libelle: 'OBJ-SANS-NOM' },
-  { cle: '_k1', libelle: 'Politique client' },
-  { cle: 'REG-1', libelle: 'Remise accordée' }
+  { cle: 'OBJ-CLIENT', id: 't/OBJ-CLIENT', libelle: 'Catégorie client' },
+  { cle: 'V2', id: 't/V2', libelle: 'Client V2' },
+  { cle: 'V10', id: 't/V10', libelle: 'Client V10' },
+  { cle: 'DBL-A', id: 't/DBL-A', libelle: 'Doublon' },
+  { cle: 'DBL-B', id: 't/DBL-B', libelle: 'Doublon' },
+  { cle: 'OBJ-SANS-NOM', id: 't/OBJ-SANS-NOM', libelle: 'OBJ-SANS-NOM' },
+  { cle: '_k1', id: '_k1', libelle: 'Politique client' },
+  { cle: 'REG-1', id: 't/REG-1', libelle: 'Remise accordée' }
 ];
 
 let element;
@@ -127,7 +127,7 @@ describe('search(texte) sans délégué', () => {
     await ouvrir();
     const pending = element.search('remise');
     expect(pending).toBeInstanceOf(Promise);
-    expect(await pending).toEqual([ { cle: 'REG-1', libelle: 'Remise accordée' } ]);
+    expect(await pending).toEqual([ { cle: 'REG-1', id: 't/REG-1', libelle: 'Remise accordée' } ]);
   });
 
   it('test_search_prefixe_avant_contient_puis_ordre_fr_numerique', async () => {
@@ -136,10 +136,10 @@ describe('search(texte) sans délégué', () => {
     // V10 : collation numérique) ; « Catégorie client » et « Politique
     // client » (non rattaché : clé = id) le contiennent
     expect(await element.search('client')).toEqual([
-      { cle: 'V2', libelle: 'Client V2' },
-      { cle: 'V10', libelle: 'Client V10' },
-      { cle: 'OBJ-CLIENT', libelle: 'Catégorie client' },
-      { cle: '_k1', libelle: 'Politique client' }
+      { cle: 'V2', id: 't/V2', libelle: 'Client V2' },
+      { cle: 'V10', id: 't/V10', libelle: 'Client V10' },
+      { cle: 'OBJ-CLIENT', id: 't/OBJ-CLIENT', libelle: 'Catégorie client' },
+      { cle: '_k1', id: '_k1', libelle: 'Politique client' }
     ]);
   });
 
@@ -167,7 +167,7 @@ describe('search(texte) sans délégué', () => {
   it('test_search_objet_sans_nom_libelle_est_la_cle', async () => {
     await ouvrir();
     expect(await element.search('sans-nom'))
-      .toEqual([ { cle: 'OBJ-SANS-NOM', libelle: 'OBJ-SANS-NOM' } ]);
+      .toEqual([ { cle: 'OBJ-SANS-NOM', id: 't/OBJ-SANS-NOM', libelle: 'OBJ-SANS-NOM' } ]);
   });
 
   it('test_search_aucun_modele_liste_vide', async () => {
@@ -299,7 +299,7 @@ describe('délégué search', () => {
       }
       return [ 'REG-1' ];
     } };
-    expect(await element.search('')).toEqual([ { cle: 'REG-1', libelle: 'Remise accordée' } ]);
+    expect(await element.search('')).toEqual([ { cle: 'REG-1', id: 't/REG-1', libelle: 'Remise accordée' } ]);
     let seen;
     element.delegates = { search: (_, candidats) => {
       seen = candidats.find((c) => c.cle === 'REG-1');
@@ -316,9 +316,9 @@ describe('délégué search', () => {
       return [ 'REG-1', 'V10', 'OBJ-CLIENT' ];
     } };
     expect(await element.search('client')).toEqual([
-      { cle: 'REG-1', libelle: 'Remise accordée' },
-      { cle: 'V10', libelle: 'Client V10' },
-      { cle: 'OBJ-CLIENT', libelle: 'Catégorie client' }
+      { cle: 'REG-1', id: 't/REG-1', libelle: 'Remise accordée' },
+      { cle: 'V10', id: 't/V10', libelle: 'Client V10' },
+      { cle: 'OBJ-CLIENT', id: 't/OBJ-CLIENT', libelle: 'Catégorie client' }
     ]);
   });
 
@@ -329,9 +329,9 @@ describe('délégué search', () => {
     element.delegates = { search: () =>
       [ 'V2', 'INCONNU', 'HORS', '_d1', '_k1', 'REG-1', 'V2', 'REG-1' ] };
     expect(await element.search('x')).toEqual([
-      { cle: 'V2', libelle: 'Client V2' },
-      { cle: '_k1', libelle: 'Politique client' },
-      { cle: 'REG-1', libelle: 'Remise accordée' }
+      { cle: 'V2', id: 't/V2', libelle: 'Client V2' },
+      { cle: '_k1', id: '_k1', libelle: 'Politique client' },
+      { cle: 'REG-1', id: 't/REG-1', libelle: 'Remise accordée' }
     ]);
   });
 
@@ -385,7 +385,7 @@ describe('délégué search', () => {
     // renommé pendant que le délégué travaille
     element.setElementProperties('_d1', { nom: 'Rabais' });
     release();
-    expect(await pending).toEqual([ { cle: 'REG-1', libelle: 'Remise accordée' } ]);
+    expect(await pending).toEqual([ { cle: 'REG-1', id: 't/REG-1', libelle: 'Remise accordée' } ]);
     expect(seen.find((c) => c.cle === 'REG-1').libelle).toBe('Remise accordée');
   });
 
@@ -548,10 +548,10 @@ const ESSAI = (decisionId = 'd_elig') => dmn(`
 
 describe('éléments non rattachés : search et select', () => {
   const ESSAI_TOUS = [
-    { cle: 'DON-AGE', libelle: 'Âge du client' },
-    { cle: 'b_calc', libelle: 'b_calc' },
-    { cle: 'd_elig', libelle: 'Éligibilité' },
-    { cle: 'i_rev', libelle: 'Revenu' }
+    { cle: 'DON-AGE', id: 't/DON-AGE', libelle: 'Âge du client' },
+    { cle: 'b_calc', id: 'b_calc', libelle: 'b_calc' },
+    { cle: 'd_elig', id: 'd_elig', libelle: 'Éligibilité' },
+    { cle: 'i_rev', id: 'i_rev', libelle: 'Revenu' }
   ];
 
   it('test_search_vide_rend_rattaches_et_non_rattaches_ordonnes', async () => {
@@ -561,9 +561,9 @@ describe('éléments non rattachés : search et select', () => {
 
   it('test_search_non_rattache_cle_est_l_id_libelle_le_nom', async () => {
     await ouvrir(ESSAI(), 4);
-    expect(await element.search('revenu')).toEqual([ { cle: 'i_rev', libelle: 'Revenu' } ]);
+    expect(await element.search('revenu')).toEqual([ { cle: 'i_rev', id: 'i_rev', libelle: 'Revenu' } ]);
     expect((await element.search('elig')).map((r) => r.cle)).toEqual([ 'd_elig' ]);
-    expect(await element.search('b_calc')).toEqual([ { cle: 'b_calc', libelle: 'b_calc' } ]);
+    expect(await element.search('b_calc')).toEqual([ { cle: 'b_calc', id: 'b_calc', libelle: 'b_calc' } ]);
   });
 
   it('test_select_id_non_rattache_selectionne_sans_reference', async () => {
@@ -599,8 +599,8 @@ describe('éléments non rattachés : search et select', () => {
       return [ 'i_rev', 'DON-AGE', 'inconnu', 'i_rev' ];
     } };
     expect(await element.search('')).toEqual([
-      { cle: 'i_rev', libelle: 'Revenu' },
-      { cle: 'DON-AGE', libelle: 'Âge du client' }
+      { cle: 'i_rev', id: 'i_rev', libelle: 'Revenu' },
+      { cle: 'DON-AGE', id: 't/DON-AGE', libelle: 'Âge du client' }
     ]);
     expect(seen.map((c) => [ c.cle, c.rattache ])).toEqual([
       [ 'DON-AGE', true ], [ 'b_calc', false ], [ 'd_elig', false ], [ 'i_rev', false ]
@@ -618,7 +618,7 @@ describe('éléments non rattachés : search et select', () => {
       return [];
     } };
     await element.search('');
-    expect(seen).toEqual([ { cle: 'OBJ-1', libelle: 'Sans type', trouve: true,
+    expect(seen).toEqual([ { cle: 'OBJ-1', id: 'OBJ-1', libelle: 'Sans type', trouve: true,
       rattache: true, objet: { cle: 'OBJ-1', nom: 'Sans type' } } ]);
   });
 
@@ -626,7 +626,7 @@ describe('éléments non rattachés : search et select', () => {
     await ouvrir(ESSAI('DON-AGE'), 4);
     const tous = await element.search('');
     expect(tous.filter((r) => r.cle === 'DON-AGE'))
-      .toEqual([ { cle: 'DON-AGE', libelle: 'Âge du client' } ]);
+      .toEqual([ { cle: 'DON-AGE', id: 't/DON-AGE', libelle: 'Âge du client' } ]);
     expect(tous.map((r) => r.cle)).toEqual([ 'DON-AGE', 'b_calc', 'i_rev' ]);
     expect(element.select('DON-AGE')).toBe(true);
     expect(element.selection.map((s) => s.elementId)).toEqual([ 'i_age' ]);
@@ -680,7 +680,7 @@ describe('éléments non rattachés : search et select', () => {
     `${ shape('d1', 0, 0) }${ shape('i1', 250, 0) }${ shape('i2', 500, 0) }`);
     await ouvrir(toutRattache, 3);
     expect(await element.search('')).toEqual([
-      { cle: 'OBJ-C', libelle: 'Client' }, { cle: 'REG-1', libelle: 'Remise' }
+      { cle: 'OBJ-C', id: 't/OBJ-C', libelle: 'Client' }, { cle: 'REG-1', id: 't/REG-1', libelle: 'Remise' }
     ]);
     expect(element.select('OBJ-C')).toBe(true);
     expect(element.selection.map((s) => s.elementId).sort()).toEqual([ 'i1', 'i2' ]);
@@ -691,7 +691,7 @@ describe('éléments non rattachés : search et select', () => {
       <decisionService id="s1" name="Service tarif" />`,
     '<dmndi:DMNShape id="_ss1" dmnElementRef="s1"><dc:Bounds x="0" y="0" width="300" height="200"/></dmndi:DMNShape>');
     await ouvrir(avecService, 1);
-    expect(await element.search('tarif')).toEqual([ { cle: 's1', libelle: 'Service tarif' } ]);
+    expect(await element.search('tarif')).toEqual([ { cle: 's1', id: 's1', libelle: 'Service tarif' } ]);
     expect(element.select('s1')).toBe(true);
     await until(() => selectedInDom().join() === 's1');
   });

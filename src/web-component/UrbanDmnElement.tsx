@@ -16,6 +16,7 @@ import {
   type AddReferencedNodeOptions,
   type DecisionEntry,
   type CartographyObject,
+  type ObjectId,
   type ObjectKey,
   type ObjectMatch,
   type SearchCandidate,
@@ -49,7 +50,8 @@ import { applyTableEdit, createTable, type TableEdit } from '../table/table.ts';
 import type { Box } from '../drd/shapes.ts';
 import { renderDrdSvg } from '../export/drd-svg.ts';
 import {
-  listReferences, referenceOf, refreshNames, setReferenceOn
+  findReferenced, listReferences, referenceId, referenceOf, refreshNames,
+  setReferenceOn
 } from '../references.ts';
 import {
   applyElement, applyModel, choices, diffElement, diffModel,
@@ -79,12 +81,14 @@ function foldForSearch(value: string): string {
 /**
  * Ordre de search : libellé en collation française numérique (« V2 »
  * avant « V10 »), puis clé pour départager deux libellés égaux — le
- * même ordre que les autres composants urban-*.
+ * même ordre que les autres composants urban-* —, puis identifiant
+ * pour deux objets de même clé et de types différents.
  */
 const SEARCH_COLLATOR = new Intl.Collator('fr', { numeric: true });
+const byCode = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0;
 function byLabelThenKey(a: ObjectMatch, b: ObjectMatch): number {
   return SEARCH_COLLATOR.compare(a.libelle, b.libelle)
-    || (a.cle < b.cle ? -1 : a.cle > b.cle ? 1 : 0);
+    || byCode(a.cle, b.cle) || byCode(a.id, b.id);
 }
 
 /**
@@ -258,10 +262,11 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   #requestedSelection: { ids: readonly string[]; seq: number } | null = null;
   /**
    * Derniers objets donnés par l'hôte (`referencedObjects`,
-   * `refreshReferencedNames`), par clé : ce que le délégué search
-   * reçoit dans `objet`. Le composant ne les interprète pas.
+   * `refreshReferencedNames`), par identifiant `type/CLÉ` : ce que le
+   * délégué search reçoit dans `objet`, retrouvé par type et clé
+   * (`findReferenced`). Le composant ne les interprète pas.
    */
-  #hostObjects = new Map<ObjectKey, HostObject>();
+  #hostObjects = new Map<ObjectId, HostObject>();
 
   constructor() {
     super();
@@ -555,7 +560,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       ...containing.sort(byLabelThenKey) ];
     const delegates = this.#delegates;
     if (!delegates.search) {
-      return found.map(({ cle, libelle }) => ({ cle, libelle }));
+      return found.map(({ cle, id, libelle }) => ({ cle, id, libelle }));
     }
     const candidats: SearchCandidate[] = [
       ...found.map((o) => this.#candidate(o, true)),
@@ -568,22 +573,30 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       throw new TypeError(
         'The search delegate must return an array of object keys (strings).');
     }
-    const labels = new Map(placed.map((o) => [ o.cle, o.libelle ]));
     const out: ObjectMatch[] = [];
-    const seen = new Set<string>();
-    for (const cle of keys as string[]) {
-      const libelle = labels.get(cle);
-      // clé inconnue ignorée, doublon ignoré (la première place compte)
-      if (libelle !== undefined && !seen.has(cle)) {
-        seen.add(cle);
-        out.push({ cle, libelle });
+    const seen = new Set<ObjectId>();
+    for (const answer of keys as string[]) {
+      // un identifiant (`id`) désigne un objet ; à défaut, une clé seule
+      // (réponse d'avant la 3.1.0) désigne tous les objets de cette clé,
+      // quel que soit leur type. Inconnu ignoré, doublon ignoré (la
+      // première place compte)
+      const exact = placed.filter((o) => o.id === answer);
+      const designated = exact.length > 0 ? exact
+        : placed.filter((o) => o.cle === answer);
+      for (const { cle, id, libelle } of designated) {
+        if (!seen.has(id)) {
+          seen.add(id);
+          out.push({ cle, id, libelle });
+        }
       }
     }
     return out;
   }
 
   /**
-   * Les éléments du schéma que search cherche, un par clé, dans l'ordre
+   * Les éléments du schéma que search cherche, un par identifiant
+   * (`type/CLÉ` : deux objets de même clé et de types différents
+   * restent deux objets, comme dans urban-bpmn 0.5.0), dans l'ordre
    * des formes : la première forme d'un objet posé plusieurs fois donne
    * son libellé. Tous les éléments DRG dessinés, rattachés ou non —
    * décision de Gael du 6 décembre 2026 (ticket ce21a07f) : on cherche
@@ -612,15 +625,16 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     // pas de l'ordre des formes
     const cartoKeys = new Set(drawn.flatMap((d) => d.ref ? [ d.ref.cle ] : []));
     const out: PlacedObject[] = [];
-    const seen = new Set<string>();
-    for (const { id, element, ref } of drawn) {
-      const cle = ref ? ref.cle : id;
-      if (seen.has(cle) || (!ref && cartoKeys.has(cle))) {
+    const seen = new Set<ObjectId>();
+    for (const { id: elementId, element, ref } of drawn) {
+      const cle = ref ? ref.cle : elementId;
+      const id = ref ? referenceId(ref) : elementId;
+      if (seen.has(id) || (!ref && cartoKeys.has(cle))) {
         continue;
       }
-      seen.add(cle);
+      seen.add(id);
       const name = String(element['@_name'] ?? '');
-      out.push({ cle, libelle: name || cle, rattache: ref !== null,
+      out.push({ cle, id, libelle: name || cle, rattache: ref !== null,
         ...(ref?.type !== undefined ? { type: ref.type } : {}) });
     }
     return out;
@@ -629,7 +643,10 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
   #candidate(object: PlacedObject, trouve: boolean): SearchCandidate {
     // un id DMN n'est pas une clé d'objet de l'hôte : pas de données
     // de l'hôte pour un non rattaché, même si les chaînes coïncident
-    const host = object.rattache ? this.#hostObjects.get(object.cle) : undefined;
+    const host = object.rattache
+      ? findReferenced([ ...this.#hostObjects.values() ],
+        { cle: object.cle, type: object.type })
+      : undefined;
     const type = host?.type ?? object.type;
     const objet: CartographyObject = {
       cle: object.cle,
@@ -638,16 +655,25 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
       ...(host?.proprietes !== undefined
         ? { proprietes: copyOf(host.proprietes) } : {})
     };
-    return { cle: object.cle, libelle: object.libelle, trouve,
-      rattache: object.rattache, objet };
+    return { cle: object.cle, id: object.id, libelle: object.libelle,
+      trouve, rattache: object.rattache, objet };
   }
 
   #rememberHostObjects(objects: ReadonlyArray<HostObject>): void {
     for (const object of objects) {
       if (object && typeof object.cle === 'string') {
+        // il remplace ce qu'on savait du même objet : même type et même
+        // clé, ou même clé quand l'un des deux n'a pas de type (comme
+        // la clé seule le remplaçait en 3.0.x)
+        for (const [ id, known ] of this.#hostObjects) {
+          if (known.cle === object.cle
+            && (!known.type || !object.type || known.type === object.type)) {
+            this.#hostObjects.delete(id);
+          }
+        }
         // copie : l'hôte qui modifie son objet après coup doit repasser
         // par refreshReferencedNames pour que le composant le voie
-        this.#hostObjects.set(object.cle, {
+        this.#hostObjects.set(referenceId(object), {
           ...object,
           ...(object.proprietes !== undefined
             ? { proprietes: copyOf(object.proprietes) } : {})
@@ -656,7 +682,7 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     }
   }
 
-  select(cle: ObjectKey): boolean {
+  select(cle: ObjectId | ObjectKey): boolean {
     if (this.#state.kind !== 'open' || typeof cle !== 'string') {
       return false;
     }
@@ -669,9 +695,17 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     // La clé carto d'abord (elle l'emporte en cas de collision avec un
     // id), puis l'id DMN : la clé que search rend pour un élément non
     // rattaché (ticket ce21a07f) ; un rattaché reste désignable par son id
-    let ids = nodes
-      .filter((n) => referenceOf(definitions, byId.get(n.id))?.cle === cle)
+    //
+    // Depuis la 3.1.0, l'identifiant `type/CLÉ` (ObjectMatch.id) désigne
+    // l'objet de ce type et de cette clé ; une clé seule, tous les objets
+    // de cette clé, quel que soit leur type (comportement de la 3.0.x).
+    const refs = nodes.map((n) => ({
+      id: n.id, ref: referenceOf(definitions, byId.get(n.id)) }));
+    let ids = refs.filter(({ ref }) => ref && referenceId(ref) === cle)
       .map((n) => n.id);
+    if (ids.length === 0) {
+      ids = refs.filter(({ ref }) => ref?.cle === cle).map((n) => n.id);
+    }
     if (ids.length === 0) {
       ids = nodes.filter((n) => n.id === cle).map((n) => n.id);
     }

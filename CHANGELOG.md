@@ -4,7 +4,54 @@ Politique de version : semver, sur la surface décrite par
 [`docs/contrat.md`](docs/contrat.md) — une rupture de ce contrat
 impose une version majeure et est annoncée ici.
 
-## 3.0.1 — non publiée
+## 3.1.0 — non publiée
+
+**Un objet de l'hôte est désigné par son type et sa clé**, comme dans
+urban-bpmn 0.5.0. Deux objets de même clé et de types différents
+(`application/ACME`, `processus/ACME`) se confondaient : un même nom
+pour les deux éléments, un seul résultat de `search`, une sélection
+commune. Changement **compatible** : rien n'est retiré, la clé seule
+reste acceptée partout où elle l'était.
+
+### Ajouts
+
+- **`ObjectMatch.id`** (et donc `SearchCandidate.id`) : l'identifiant
+  de l'objet, **`type/CLÉ`** pour un élément rattaché à une référence
+  typée, la clé seule pour une référence sans type, l'id DMN pour un
+  élément non rattaché. `cle` ne change pas.
+- **`select`** accepte cet identifiant : `select('processus/ACME')`
+  ne sélectionne que l'objet de ce type. Une clé seule sélectionne,
+  comme avant, tous les objets de cette clé.
+- **Réponse du délégué `search`** : des identifiants (`id`) ou, comme
+  avant, des clés — une clé seule garde tous les candidats de cette
+  clé.
+- Type **`ObjectId`** et fonction **`referenceId({ cle, type })`**
+  exportés (même convention qu'urban-bpmn).
+
+### Changements de comportement
+
+- **`search`** rend une entrée par objet (type et clé), et non plus
+  par clé : deux objets de même clé et de types différents font deux
+  entrées, de même `cle` et d'`id` différents. Un hôte qui n'a pas
+  deux objets de même clé ne voit aucune différence, à part le champ
+  `id`.
+- **Noms** (`referencedObjects` de `setXml`,
+  `refreshReferencedNames`) et données passées au délégué `search`
+  (`objet`) : un élément prend l'objet de même type et de même clé ;
+  à défaut, l'objet de même clé s'il est le seul de cette clé dans la
+  liste (ce que faisait la 3.0.x) ; sinon aucun. Avant, le dernier
+  objet de la clé l'emportait, quel que soit son type.
+
+### Pour l'hôte
+
+- Désigner un résultat par `id` plutôt que par `cle` :
+  `select(resultat.id)`, et, dans le délégué `search`, rendre
+  `candidats[].id`. Pour retrouver l'objet : `cle` et `objet.type`, ou
+  l'identifiant découpé au premier `/`.
+- Passer le `type` de chaque objet dans `referencedObjects` et
+  `refreshReferencedNames`.
+
+## 3.0.1 — 7 décembre 2026
 
 ### Corrections
 

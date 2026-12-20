@@ -108,14 +108,14 @@ export function wire(mod, { fixturesBase = './' } = {}) {
     if (numero !== derniereRecherche) {
       return;
     }
-    resultats.replaceChildren(...trouves.map(({ cle, libelle }) => {
+    resultats.replaceChildren(...trouves.map(({ cle, id, libelle }) => {
       const bouton = document.createElement('button');
       bouton.className = 'objet-hote';
       bouton.textContent = libelle;
       const detail = document.createElement('small');
       detail.textContent = cle;
       bouton.appendChild(detail);
-      bouton.addEventListener('click', () => principal.select(cle));
+      bouton.addEventListener('click', () => principal.select(id));
       return bouton;
     }));
   };
