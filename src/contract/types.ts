@@ -375,6 +375,8 @@ export interface UrbanDmnApi {
    * Creates an Input Data (default), Knowledge Source, Decision or BKM
    * (`options.kind`) attached to a host object: the element carries the object's key as an
    * `<urban:reference>` extension, which survives save and reopen.
+   * The name (`nom`, else `resolveObjectName`, else the key) is made a
+   * valid FEEL name first (`toFeelName`, since 3.3.0).
    * Returns the id of the created DMN element.
    */
   addReferencedNode(options: AddReferencedNodeOptions): string;
@@ -386,7 +388,8 @@ export interface UrbanDmnApi {
    * Sets (or replaces) the host reference of an EXISTING Input Data,
    * Knowledge Source, Decision or BKM (`ReferencedKind`) — the
    * programmatic face of the « Rattacher » command. Renames the
-   * element when `nom` is given. One reference at most per element.
+   * element when `nom` is given, made a valid FEEL name first
+   * (`toFeelName`, since 3.3.0). One reference at most per element.
    * Throws `element_non_rattachable` for any other element (decision
    * service, text annotation), `element_inconnu`, `lecture_seule`.
    */
@@ -511,7 +514,9 @@ export interface UrbanDmnApi {
    * An element takes the name of the object of the same type and key;
    * when its reference or the object has no type, of the object of
    * the same key, provided that key designates only one of them
-   * (since 3.1.0; the key alone before).
+   * (since 3.1.0; the key alone before). Names are made valid FEEL
+   * names (`toFeelName`, since 3.3.0): a corrected name already in
+   * place is not counted, and fires no change.
    */
   refreshReferencedNames(objects: ReadonlyArray<HostObject>): number;
 
