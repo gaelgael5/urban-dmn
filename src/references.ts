@@ -19,7 +19,37 @@
  * uses attributes).
  */
 
-import type { HostObjectRef } from './contract/types.ts';
+import type { HostObjectRef, ObjectId } from './contract/types.ts';
+
+/**
+ * Identifier of the host object a reference designates: `type/CLÉ`
+ * (e.g. `application/ACME`), or the key alone when the reference
+ * carries no type. Same convention as urban-bpmn 0.5.0: the host may
+ * have two objects with the same key and different types.
+ */
+export function referenceId(ref: HostObjectRef): ObjectId {
+  return ref.type ? `${ ref.type }/${ ref.cle }` : ref.cle;
+}
+
+/**
+ * Finds the host object a reference designates among `objects`: the
+ * one of the same type and key; failing that (no type on one side, a
+ * type renamed by the host…), the one of the same key — provided the
+ * key designates only one of them, as in 3.0.x where the key alone
+ * matched. Never a guess between two objects of the same key.
+ */
+export function findReferenced<T extends HostObjectRef>(
+  objects: ReadonlyArray<T>, ref: HostObjectRef
+): T | undefined {
+  const sameKey = objects.filter((o) => o && o.cle === ref.cle);
+  if (ref.type) {
+    const exact = sameKey.find((o) => o.type === ref.type);
+    if (exact) {
+      return exact;
+    }
+  }
+  return sameKey.length === 1 ? sameKey[0] : undefined;
+}
 
 export const URBAN_NAMESPACE =
   'https://github.com/gaelgael5/urban-bpmn/schema/1.0';
@@ -106,17 +136,16 @@ export function listReferences(
 
 /**
  * Renames the elements attached to the given host objects (matched
- * by key): the host is the source of truth for names. Returns the
- * number of elements renamed.
+ * by type and key, see {@link findReferenced}): the host is the
+ * source of truth for names. Returns the number of elements renamed.
  */
 export function refreshNames(
   definitions: any,
-  objects: ReadonlyArray<{ cle: string; nom: string }>
+  objects: ReadonlyArray<{ cle: string; type?: string; nom: string }>
 ): number {
-  const names = new Map(objects.map((o) => [ o.cle, o.nom ]));
   let renamed = 0;
   for (const { element, ref } of listReferences(definitions)) {
-    const name = names.get(ref.cle);
+    const name = findReferenced(objects, ref)?.nom;
     if (name !== undefined && element['@_name'] !== name) {
       element['@_name'] = name;
       if (element.variable) {
