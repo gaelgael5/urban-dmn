@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/"
+             xmlns:dmndi="https://www.omg.org/spec/DMN/20191111/DMNDI/"
+             xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/"
+             xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/"
+             id="_two-tables"
+             name="Octroi de crédit"
+             namespace="https://example.org/urban-dmn/two-tables">
+  <inputData id="_montant" name="Montant demandé" />
+  <decision id="_risque" name="Niveau de risque">
+    <informationRequirement id="_ir-risque">
+      <requiredInput href="#_montant" />
+    </informationRequirement>
+    <decisionTable id="_risque-table" hitPolicy="FIRST">
+      <input id="_risque-in" label="Montant demandé">
+        <inputExpression id="_risque-in-expr"><text>Montant demandé</text></inputExpression>
+        <inputValues id="_risque-in-values"><text>&gt;= 0</text></inputValues>
+      </input>
+      <output id="_risque-out" name="Risque">
+        <outputValues id="_risque-out-values"><text>"faible", "élevé"</text></outputValues>
+      </output>
+      <annotation name="Justification" />
+      <rule id="_risque-r1">
+        <inputEntry id="_risque-r1-in"><text>&lt; 10000 &amp; client connu</text></inputEntry>
+        <outputEntry id="_risque-r1-out"><text>"faible"</text></outputEntry>
+        <annotationEntry><text>Petit montant
+sur deux lignes</text></annotationEntry>
+      </rule>
+      <rule id="_risque-r2">
+        <inputEntry id="_risque-r2-in"><text>-</text></inputEntry>
+        <outputEntry id="_risque-r2-out"><text>"élevé"</text></outputEntry>
+        <annotationEntry><text>Règle par défaut</text></annotationEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="_frais" name="Frais de dossier">
+    <informationRequirement id="_ir-frais">
+      <requiredDecision href="#_risque" />
+    </informationRequirement>
+    <decisionTable id="_frais-table" hitPolicy="COLLECT" aggregation="SUM">
+      <input id="_frais-in" label="Niveau de risque">
+        <inputExpression id="_frais-in-expr"><text>Niveau de risque</text></inputExpression>
+      </input>
+      <output id="_frais-out" name="Frais" />
+      <rule id="_frais-r1">
+        <inputEntry id="_frais-r1-in"><text>-</text></inputEntry>
+        <outputEntry id="_frais-r1-out"><text>100</text></outputEntry>
+      </rule>
+      <rule id="_frais-r2">
+        <inputEntry id="_frais-r2-in"><text>"élevé"</text></inputEntry>
+        <outputEntry id="_frais-r2-out"><text>250</text></outputEntry>
+      </rule>
+      <rule id="_frais-r3">
+        <inputEntry id="_frais-r3-in"><text>"faible"</text></inputEntry>
+        <outputEntry id="_frais-r3-out"><text>0</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="_libre" name="Commentaire">
+    <literalExpression id="_libre-expr"><text>"texte libre"</text></literalExpression>
+  </decision>
+  <dmndi:DMNDI>
+    <dmndi:DMNDiagram id="_two-tables-diagram">
+      <dmndi:DMNShape id="_s-montant" dmnElementRef="_montant">
+        <dc:Bounds x="40" y="260" width="160" height="60" />
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="_s-risque" dmnElementRef="_risque">
+        <dc:Bounds x="40" y="140" width="160" height="80" />
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="_s-frais" dmnElementRef="_frais">
+        <dc:Bounds x="40" y="20" width="160" height="80" />
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="_s-libre" dmnElementRef="_libre">
+        <dc:Bounds x="260" y="20" width="160" height="80" />
+      </dmndi:DMNShape>
+      <dmndi:DMNEdge id="_e-risque" dmnElementRef="_ir-risque">
+        <di:waypoint x="120" y="260" />
+        <di:waypoint x="120" y="220" />
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="_e-frais" dmnElementRef="_ir-frais">
+        <di:waypoint x="120" y="140" />
+        <di:waypoint x="120" y="100" />
+      </dmndi:DMNEdge>
+    </dmndi:DMNDiagram>
+  </dmndi:DMNDI>
+</definitions>

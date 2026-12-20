@@ -151,9 +151,14 @@ autre produit le fichier.
 
 ```js
 const caps = await editor.getExportCapabilities();
-// formats : svg et png du schéma (genre « drd »), dmn (XML avec DMNDI)
+// formats : svg et png du schéma (genre « drd ») ou d'une table de
+// décision (genre « decision-table »), dmn (XML avec DMNDI)
 const { content, filename } = await editor.exportDiagram({
   format: "png", options: { scale: 2, background: "#ffffff" }
+});
+// l'image d'une table, désignée par l'id DMN de sa décision
+const table = await editor.exportDiagram({
+  format: "svg", genre: "decision-table", options: { decision: "_risque" }
 });
 ```
 

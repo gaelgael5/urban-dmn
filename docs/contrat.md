@@ -226,8 +226,8 @@ version **1**), qui fait foi pour les formes (`ExportCapabilities`,
 
 | Format | Genre | Version | Sortie | Options |
 |---|---|---|---|---|
-| `svg` | `drd` (schéma des exigences) | `1.1` | texte, SVG autonome | `margin` (0–500, défaut 20), `background` (défaut `#ffffff`, `transparent` permis) |
-| `png` | `drd` | `1.2` | binaire (`Uint8Array`) | `margin`, `background`, `scale` (1–4, défaut 2) |
+| `svg` | `drd` (schéma des exigences, défaut), `decision-table` (table d'une décision) | `1.1` | texte, SVG autonome | `margin` (0–500, défaut 20), `background` (défaut `#ffffff`, `transparent` permis), `decision` (genre `decision-table`, défaut `''`) |
+| `png` | `drd`, `decision-table` | `1.2` | binaire (`Uint8Array`) | `margin`, `background`, `scale` (1–4, défaut 2), `decision` |
 | `dmn` | `decision` | `1.6` | texte, identique à `getXml()` | — |
 
 Portée `document`. Engagements :
@@ -248,6 +248,39 @@ Portée `document`. Engagements :
 - aucun effet de bord (vue, sélection, modèle ; aucun
   `urban-dmn-change`) ; deux appels identiques rendent le même
   contenu.
+
+### Image d'une table de décision (genre `decision-table`)
+
+Depuis la 3.2.0, `svg` et `png` dessinent aussi **une** table de
+décision, choisie par l'hôte :
+
+- la table est désignée par l'option `decision` : l'**id DMN de sa
+  décision** (celui de `decisions()`, `elementId`). Il ne change pas
+  quand la décision est renommée : l'hôte peut l'enregistrer et
+  refaire la même image à chaque version du fichier. Option vide (le
+  défaut) : la première table du modèle, dans l'ordre du fichier ;
+- les tables disponibles sont dans `decisions()` (`aTable: true`), et
+  dans le résultat de l'export : `views` (toutes les tables, `{ id,
+  libellé }`) et `view` (la table dessinée) ;
+- une décision inconnue, supprimée ou qui ne porte pas de table
+  (expression littérale, aucune expression) : rejet
+  **`EXPORT_VIEW_UNKNOWN`**, `detail.accepted` = les ids des décisions
+  qui ont une table. Jamais d'image vide ;
+- l'option `decision` donnée pour le genre `drd` : rejet
+  `EXPORT_OPTION_INVALID` (elle serait ignorée sans le dire) ;
+- modèle sans aucune table, option vide : SVG valide « No decision
+  table », compteurs à zéro, avertissement `EXPORT_EMPTY`, `views` vide ;
+- l'image montre toute la table : nom de la décision, politique (lettre
+  dans le coin et libellé sous le titre), en-têtes des entrées, des
+  sorties et des annotations, valeurs admises, toutes les règles,
+  numérotées. Mêmes couleurs d'en-tête que l'écran ; un texte long passe
+  à la ligne au-delà de 320 px ;
+- dessinée depuis le modèle comme le DRD : identique sur un élément
+  jamais attaché, caché, en lecture seule, et que la table soit
+  ouverte ou non ; l'exporter n'ouvre ni ne ferme aucune table ;
+- compteurs : `rule`, `input`, `output`, `annotation` (colonnes
+  d'annotation déclarées) ;
+- nom de fichier : `<modèle>-<décision>.svg` (ou `.png`).
 
 `getDiagramSvg()` est la vignette de galerie : même dessin que
 l'export `svg` (marge 20, fond blanc), sans passer par le standard

@@ -4,6 +4,42 @@ Politique de version : semver, sur la surface décrite par
 [`docs/contrat.md`](docs/contrat.md) — une rupture de ce contrat
 impose une version majeure et est annoncée ici.
 
+## 3.2.0 — non publiée
+
+Suit la 3.1.0 (désignation des objets par type et clé). Ajout, aucune
+rupture : rien ne change pour un hôte qui n'utilise pas le nouveau
+genre.
+
+### Ajouts
+
+- **Image d'une table de décision par le standard d'export** : les
+  formats `svg` et `png` ont un second genre, `decision-table`, qui
+  dessine la table d'une décision. Ossie-studio peut en faire un
+  « cliché » sans ouvrir la table ni lire le DOM du composant. Le
+  genre `drd` reste le premier, donc le défaut : un export sans genre
+  est inchangé.
+- **Option `decision`** (`svg`, `png`) : l'id DMN de la décision dont
+  on veut la table (celui de `decisions()`). Il survit à un
+  renommage : l'hôte l'enregistre et refait la même image à chaque
+  version. Vide (défaut) : la première table du modèle.
+- Le résultat d'un export `decision-table` porte `views` (toutes les
+  tables : id et libellé) et `view` (la table dessinée).
+- Refus : une décision inconnue, supprimée ou sans table rejette avec
+  `EXPORT_VIEW_UNKNOWN` (`detail.accepted` = les décisions qui ont une
+  table) ; l'option `decision` avec le genre `drd` rejette avec
+  `EXPORT_OPTION_INVALID`. Un modèle sans table donne un SVG valide
+  et `EXPORT_EMPTY`.
+- `static/export-capabilities.json` du paquet Python annonce le
+  nouveau genre et la nouvelle option.
+
+### Ce que l'hôte doit faire
+
+- Rien pour garder le comportement actuel.
+- Un hôte qui affiche les options d'un format à partir des capacités
+  (`getExportCapabilities()`) voit une option de plus, `decision`
+  (chaîne, vide par défaut) : la proposer seulement avec le genre
+  `decision-table`, ou la renseigner lui-même depuis `decisions()`.
+
 ## 3.0.1 — non publiée
 
 ### Corrections

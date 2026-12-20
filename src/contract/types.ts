@@ -392,7 +392,7 @@ export interface UrbanDmnApi {
 
   /**
    * What the component can export, per the urban-* export standard
-   * (svg and png of the DRD, dmn XML). Static: answers before any
+   * (svg and png of the DRD or of one decision table, dmn XML). Static: answers before any
    * `setXml`, even on an element never attached to the page.
    */
   getExportCapabilities(): Promise<ExportCapabilities>;
@@ -400,7 +400,10 @@ export interface UrbanDmnApi {
   /**
    * Produces an export from the MODEL (not from the displayed
    * editor): works on a hidden, off-screen or never-attached
-   * element. Rejects with an `ExportError` (standard codes) and
+   * element. Genre `decision-table` (svg, png): the picture of the
+   * decision table whose decision id is given in option `decision`
+   * (empty: the first table); an id without table rejects with
+   * `EXPORT_VIEW_UNKNOWN`. Rejects with an `ExportError` (standard codes) and
    * fires `urban-dmn-error` with code `export_impossible`.
    */
   exportDiagram(request: ExportRequest): Promise<ExportResult>;
