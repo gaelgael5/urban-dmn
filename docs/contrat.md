@@ -5,7 +5,7 @@ version **3.0.0** — l'éditeur maison de la 1.0.0 (qui remplaçait
 l'éditeur Apache KIE des versions 0.x), avec `search` et `select`
 alignés sur les autres composants urban-* en 2.0.0 et étendus aux
 éléments non rattachés en 3.0.0 (ruptures listées dans
-`CHANGELOG.md`). Il fait
+`CHANGELOG.md`), puis l'identifiant `type/CLÉ` ajouté en 3.1.0. Il fait
 foi :
 
 - **ce qui figure ici est le contrat** : le modifier de façon
@@ -58,8 +58,9 @@ déclaration préalable (aucun `process` à déclarer) — gardé en CI par
 | `CHANGE_EVENT`, `SELECTION_EVENT`, `VIEW_EVENT`, `ERROR_EVENT` | noms des événements |
 | `UrbanDmnError`, type `UrbanDmnErrorCode`, type `ErrorDetail` | erreurs typées |
 | `exportDmn(xml, requête)` | export sans élément, depuis un XML DMN (voir « Exports ») |
+| `referenceId({ cle, type })` | l'identifiant d'un objet de l'hôte (3.1.0) : `type/CLÉ`, ou la clé seule sans type (voir « Désigner un objet : type et clé ») |
 | `ExportError`, types `ExportCapabilities`, `ExportFormat`, `ExportOptionSpec`, `ExportRequest`, `ExportResult`, `ExportWarning`, `ExportErrorCode` | exports, formes du standard urban-* |
-| types `UrbanDmnApi`, `UrbanDmnDelegates`, `AttachContext`, `HostObjectRef`, `HostObject`, `ObjectKey`, `CartographyObject`, `ObjectMatch`, `SearchCandidate`, `ReferencedKind`, `AddReferencedNodeOptions`, `SetXmlOptions`, `UrbanDmnNodeStyle`, `UrbanDmnSummary`, `ReferenceEntry`, `SelectedElement`, `ViewDetail`, `DecisionEntry`, `ElementProperties`, `ElementPropertiesPatch`, `ElementPropertyName`, `ModelProperties`, `ModelPropertiesPatch`, `PropertyChoices` | formes échangées |
+| types `UrbanDmnApi`, `UrbanDmnDelegates`, `AttachContext`, `HostObjectRef`, `HostObject`, `ObjectKey`, `ObjectId`, `CartographyObject`, `ObjectMatch`, `SearchCandidate`, `ReferencedKind`, `AddReferencedNodeOptions`, `SetXmlOptions`, `UrbanDmnNodeStyle`, `UrbanDmnSummary`, `ReferenceEntry`, `SelectedElement`, `ViewDetail`, `DecisionEntry`, `ElementProperties`, `ElementPropertiesPatch`, `ElementPropertyName`, `ModelProperties`, `ModelPropertiesPatch`, `PropertyChoices` | formes échangées |
 
 ## Attributs HTML
 
@@ -88,12 +89,12 @@ l'appelant avale l'exception.
 
 | Méthode | Rend | Codes d'erreur possibles |
 |---|---|---|
-| `setXml(xml, options?)` | `void` — **ne lève jamais** : un document illisible s'affiche en message dans le composant, émet l'événement et renseigne `lastError` / `lastErrorCode`. Accepte DMN 1.0 → 1.6, mis à niveau en mémoire. `options.referencedObjects` renomme les éléments rattachés ; ces objets (`proprietes` comprises) remplacent ceux du document précédent pour le délégué `search`. La vue du schéma est **cadrée sur tout le dessin** (zoom ≤ 100 %), sans `urban-dmn-change` ; un élément caché au moment du `setXml` est cadré quand il devient visible | `document_vide`, `xml_invalide` (par événement) |
+| `setXml(xml, options?)` | `void` — **ne lève jamais** : un document illisible s'affiche en message dans le composant, émet l'événement et renseigne `lastError` / `lastErrorCode`. Accepte DMN 1.0 → 1.6, mis à niveau en mémoire. `options.referencedObjects` renomme les éléments rattachés (objet de même type et de même clé, voir « Désigner un objet : type et clé ») ; ces objets (`proprietes` comprises) remplacent ceux du document précédent pour le délégué `search`. La vue du schéma est **cadrée sur tout le dessin** (zoom ≤ 100 %), sans `urban-dmn-change` ; un élément caché au moment du `setXml` est cadré quand il devient visible | `document_vide`, `xml_invalide` (par événement) |
 | `getXml()` | `string` — DMN 1.6, DMNDI compris | `aucun_modele` |
 | `addReferencedNode(options)` | `string` — id de l'élément créé, rattaché à l'objet hôte : `options.kind` (`ReferencedKind`) vaut `inputData` (défaut), `knowledgeSource`, `decision` ou `bkm` ; une Decision ou un BKM naît comme depuis la palette, sans expression (l'utilisateur la choisit en l'ouvrant). Sans `options.position`, posée au centre de la partie visible du schéma ((80, 80) si le schéma n'est pas affiché) | `lecture_seule`, `aucun_modele` |
 | `setElementReference(elementId, objet)` | `void` — pose ou remplace la référence d'une Input Data, Knowledge Source, Decision ou BKM existante ; renomme si `objet.nom` | `lecture_seule`, `aucun_modele`, `element_inconnu`, `element_non_rattachable` |
 | `references()` | `ReferenceEntry[]` | `aucun_modele` |
-| `refreshReferencedNames(objets)` | `number` — éléments renommés ; les objets donnés (`proprietes` comprises) sont retenus pour le délégué `search`, même quand aucun nom ne change | `lecture_seule`, `aucun_modele` |
+| `refreshReferencedNames(objets)` | `number` — éléments renommés (même correspondance que `referencedObjects`) ; les objets donnés (`proprietes` comprises) sont retenus pour le délégué `search`, même quand aucun nom ne change | `lecture_seule`, `aucun_modele` |
 | `setNodeStyle(elementId, style)` | `void` — couleurs écrites dans le DMNDI (elles voyagent dans le fichier) ; `traitStyle` est une présentation locale. **En lecture seule**, un style qui ne porte que `traitStyle` est appliqué (rien n'est écrit, aucun `urban-dmn-change`) ; une couleur (`fond`, `trait`, `police`) fait refuser tout le style (`lecture_seule`), rien n'est appliqué | `lecture_seule`, `aucun_modele`, `element_inconnu`, `element_sans_forme` |
 | `getNodeStyle(elementId)` | `UrbanDmnNodeStyle` | `aucun_modele`, `element_inconnu`, `element_sans_forme` |
 | `fit()` | `void` — recentre le schéma au milieu de la vue et ajuste le zoom pour que tout le dessin soit visible et lisible : un petit dessin est agrandi jusqu'à 200 %, un grand réduit jusqu'à 10 % ; même effet que le bouton « Tout afficher » ; sans effet quand la table est affichée ou le schéma vide | `aucun_modele` |
@@ -102,8 +103,8 @@ l'appelant avale l'exception.
 | `openDecisionTable(nodeId?)` | `Promise<string>` — id de la décision ouverte (par défaut : la première, de préférence à table de décision) ; se résout table affichée | `aucun_modele`, `aucune_decision`, `element_inconnu` |
 | `closeDecisionTable()` | `void` — retour au schéma ; sans effet si le schéma est affiché | — |
 | `decisions()` | `DecisionEntry[]` — `{ elementId, nom, aTable }` de chaque décision du modèle courant, dans l'ordre du modèle, dessinée ou non ; `elementId` va tel quel à `openDecisionTable` | `aucun_modele` |
-| `search(texte)` | `Promise<ObjectMatch[]>` — `{ cle, libelle }` de chaque **élément dessiné** sur le schéma (décision, donnée d'entrée, BKM, source de connaissance, service de décision), **rattaché ou non** à un objet carto, dont le libellé contient `texte`, casse et accents ignorés. **Clé** : celle de l'objet carto (`urban:reference cle`) si l'élément est rattaché, sinon l'**id DMN** de l'élément (règle d'urban-bpmn). **Libellé** : le nom dessiné, ou la clé pour un élément sans nom. Une entrée par clé : un objet ou un élément dessiné plusieurs fois n'apparaît qu'une fois (sa première forme donne le libellé). **Collision** : si l'id d'un élément non rattaché est la clé d'un objet carto placé, l'objet l'emporte et cet élément n'est ni cherché ni désignable. Sont exclus : les éléments non dessinés, les annotations et les liens. Ordre : d'abord les libellés qui **commencent** par `texte`, puis les autres ; dans chaque groupe, libellé (collation `fr`, numérique : « V2 » avant « V10 ») puis clé. `texte` vide : tous ; aucun modèle ouvert : `[]`. Avec le délégué `search`, c'est lui qui décide (voir « Délégués »). Lecture seule : ni modification, ni événement | rejet `TypeError` si `texte` n'est pas une chaîne ; rejet du délégué propagé |
-| `select(cle)` | `boolean` — sélectionne **toutes les formes** de l'objet carto `cle` sur le schéma ; s'il n'y en a aucune, les formes de l'élément dont l'**id DMN** est `cle`, rattaché ou non (le schéma est la seule vue qui place des objets : une table ouverte se referme d'abord, avec `urban-dmn-view`), remplace la sélection et émet `urban-dmn-selection` si elle change, comme un clic ; `selection` est à jour dès le retour. Amène la sélection dans l'écran **sans changer le zoom** (la vue ne bouge pas si elle y est déjà). Rend `false`, sans rien changer, quand aucun élément dessiné ne répond à `cle` (inconnu, ou non dessiné) ou qu'aucun modèle n'est ouvert. Le modèle ne change pas ; permis en lecture seule | — |
+| `search(texte)` | `Promise<ObjectMatch[]>` — `{ cle, id, libelle }` de chaque **élément dessiné** sur le schéma (décision, donnée d'entrée, BKM, source de connaissance, service de décision), **rattaché ou non** à un objet carto, dont le libellé contient `texte`, casse et accents ignorés. **Clé** : celle de l'objet carto (`urban:reference cle`) si l'élément est rattaché, sinon l'**id DMN** de l'élément (règle d'urban-bpmn). **Identifiant** (`id`, 3.1.0) : `type/CLÉ` pour un élément rattaché à une référence typée, la clé seule pour une référence sans type, l'id DMN pour un élément non rattaché. **Libellé** : le nom dessiné, ou la clé pour un élément sans nom. Une entrée par identifiant : un objet ou un élément dessiné plusieurs fois n'apparaît qu'une fois (sa première forme donne le libellé) ; deux objets de même clé et de types différents font deux entrées, de même `cle` et d'`id` différents. **Collision** : si l'id d'un élément non rattaché est la clé d'un objet carto placé, l'objet l'emporte et cet élément n'est ni cherché ni désignable. Sont exclus : les éléments non dessinés, les annotations et les liens. Ordre : d'abord les libellés qui **commencent** par `texte`, puis les autres ; dans chaque groupe, libellé (collation `fr`, numérique : « V2 » avant « V10 »), puis clé, puis identifiant. `texte` vide : tous ; aucun modèle ouvert : `[]`. Avec le délégué `search`, c'est lui qui décide (voir « Délégués »). Lecture seule : ni modification, ni événement | rejet `TypeError` si `texte` n'est pas une chaîne ; rejet du délégué propagé |
+| `select(cle)` | `boolean` — sélectionne **toutes les formes** de l'objet carto `cle` sur le schéma : un identifiant `type/CLÉ` (`ObjectMatch.id`, 3.1.0) désigne l'objet de ce type et de cette clé, une clé seule tous les objets de cette clé, quel que soit leur type ; s'il n'y en a aucune, les formes de l'élément dont l'**id DMN** est `cle`, rattaché ou non (le schéma est la seule vue qui place des objets : une table ouverte se referme d'abord, avec `urban-dmn-view`), remplace la sélection et émet `urban-dmn-selection` si elle change, comme un clic ; `selection` est à jour dès le retour. Amène la sélection dans l'écran **sans changer le zoom** (la vue ne bouge pas si elle y est déjà). Rend `false`, sans rien changer, quand aucun élément dessiné ne répond à `cle` (inconnu, ou non dessiné) ou qu'aucun modèle n'est ouvert. Le modèle ne change pas ; permis en lecture seule | — |
 | `getElementProperties(elementId)` | `ElementProperties` — voir « Propriétés des éléments et du modèle » | `aucun_modele`, `element_inconnu` |
 | `setElementProperties(elementId, patch)` | `boolean` — écriture partielle (`ElementPropertiesPatch`) ; `true` si le modèle a changé (un `urban-dmn-change`), `false` sinon (aucun événement) | `lecture_seule`, `aucun_modele`, `element_inconnu`, `propriete_inconnue`, `valeur_invalide` |
 | `getModelProperties()` | `ModelProperties` | `aucun_modele` |
@@ -296,7 +297,7 @@ il le lui demande.
 | `resolveObjectName({ cle, type })` | un nœud rattaché est créé sans nom | le nom affiché, ou `undefined` (repli : la clé) |
 | `resolveNodeStyle({ cle, type, kind })` | un nœud rattaché est créé sans style | le style de naissance, ou `undefined` (apparence d'origine) |
 | `attach({ elementId, kind, reference? })` | l'utilisateur active la commande « Rattacher » sur une Input Data, Knowledge Source, Decision ou BKM sélectionnée (`kind` : `ReferencedKind`) | l'objet choisi (`HostObject`, éventuellement par promesse), ou `null` pour ne rien changer. La commande n'existe que si ce délégué est fourni, et jamais en lecture seule. Un rejet du délégué est traité comme une annulation (c'est à l'hôte d'en informer l'utilisateur) |
-| `search(texte, candidats)` | `search(texte)` est appelé avec un modèle ouvert — une fois par appel | les clés à garder (`ObjectKey[]`, éventuellement par promesse), dans l'ordre voulu (voir ci-dessous) |
+| `search(texte, candidats)` | `search(texte)` est appelé avec un modèle ouvert — une fois par appel | les objets à garder (identifiants `ObjectId` ou clés `ObjectKey`, éventuellement par promesse), dans l'ordre voulu (voir ci-dessous) |
 
 ### Délégué `search`
 
@@ -310,7 +311,8 @@ que les autres composants urban-*.
   les éléments cherchés, rattachés ou non (`SearchCandidate[]`), pas
   seulement ceux trouvés.
   Aucun modèle ouvert : il n'est pas appelé, et `search` rend `[]`.
-- **Candidats** : `{ cle, libelle, trouve, rattache, objet }`.
+- **Candidats** : `{ cle, id, libelle, trouve, rattache, objet }`
+  (`id` : voir `search` dans « Méthodes »).
   `rattache` dit si l'élément porte une `urban:reference` : `cle` est
   alors la clé d'un objet carto, sinon c'est l'id DMN de l'élément.
   L'hôte n'a pas à le deviner d'après la forme de la clé, ni d'après
@@ -323,18 +325,21 @@ que les autres composants urban-*.
   redonne exactement le résultat par défaut.
 - **`objet`** (`CartographyObject`) : `{ cle, type?, nom?, proprietes? }`,
   ce que le composant sait de l'objet — la référence du fichier, et
-  les derniers `HostObject` donnés pour cette clé par `setXml`
+  les derniers `HostObject` donnés pour cet objet (même type et même
+  clé, voir « Désigner un objet : type et clé ») par `setXml`
   (`referencedObjects`) ou `refreshReferencedNames`, `proprietes`
   comprises. Pour un élément non rattaché : `{ cle, nom }` seulement
   (son id et son nom). Les liens DMN ne sont pas des objets carto : aucun
   candidat ne porte `source` / `cible`. Pour suivre des relations,
   l'hôte part de la clé dans son propre catalogue. C'est une copie :
   la modifier ne change rien.
-- **Réponse** : la liste des clés à garder (clés d'objets carto ou ids
-  d'éléments, comme `cle`), dans l'ordre voulu ;
-  `search` rend les `{ cle, libelle }` dans cet ordre. Une clé qui ne
-  désigne aucun objet placé est ignorée ; un doublon ne compte qu'une
-  fois (la première place compte).
+- **Réponse** : la liste des objets à garder, dans l'ordre voulu :
+  des identifiants, comme `id` (3.1.0), ou des clés, comme `cle` —
+  une clé seule garde **tous** les candidats de cette clé, quel que
+  soit leur type (réponse d'un hôte d'avant la 3.1.0) ;
+  `search` rend les `{ cle, id, libelle }` dans cet ordre. Une valeur
+  qui ne désigne aucun objet placé est ignorée ; un doublon ne compte
+  qu'une fois (la première place compte).
 - **Erreurs** : si le délégué rejette (ou lève), `search` rejette avec
   la même erreur. S'il rend autre chose qu'un tableau de chaînes,
   `search` rejette avec un `TypeError` qui nomme le délégué `search`.
@@ -344,6 +349,31 @@ que les autres composants urban-*.
   résultat. Toujours en lecture seule : ni modification, ni
   événement. `select(cle)` n'est pas concerné.
 
+
+## Désigner un objet : type et clé
+
+Depuis la **3.1.0**, comme urban-bpmn 0.5.0, un objet de l'hôte est
+désigné par son **type et sa clé** : une clé n'est unique que dans
+son type, et `application/ACME` et `processus/ACME` sont deux objets.
+
+- **Identifiant** (`ObjectId`) : `type/CLÉ`, ou la clé seule quand la
+  référence n'a pas de type ; `referenceId({ cle, type })` le
+  construit. Il est rendu par `search` et donné au délégué `search`
+  (`id`), et accepté par `select` et dans la réponse du délégué.
+  Pour retrouver l'objet, l'hôte découpe l'identifiant au premier `/`
+  ou lit `cle` (et `objet.type` pour un candidat).
+- **Clé seule** : toujours acceptée là où elle l'était (`select`,
+  réponse du délégué) ; elle désigne tous les objets de cette clé.
+  `cle` garde son sens dans `ObjectMatch`, `SearchCandidate`,
+  `CartographyObject`, `ReferenceEntry`, `SelectedElement`, et le
+  fichier garde `cle` et `type` à part.
+- **Noms** (`referencedObjects` de `setXml`,
+  `refreshReferencedNames`) et données passées au délégué
+  (`objet`) : un élément prend l'objet de **même type et même clé** ;
+  à défaut (référence ou objet sans type, type renommé chez
+  l'hôte…), l'objet de même clé **s'il est le seul** de cette clé
+  dans la liste ; sinon aucun — jamais le nom d'un autre objet.
+  L'hôte passe donc le `type` de chaque objet.
 
 ## Format de fichier : la référence hôte
 

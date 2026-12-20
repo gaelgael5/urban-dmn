@@ -8,8 +8,19 @@ import type {
   ExportCapabilities, ExportRequest, ExportResult
 } from '../export/types.ts';
 
-/** Functional key of a host object. */
+/** Functional key of a host object, unique for its type. */
 export type ObjectKey = string;
+
+/**
+ * Identifier of a host object, as the component designates it
+ * (since 3.1.0, same convention as urban-bpmn 0.5.0): `type/CLÉ`
+ * (e.g. `application/ACME`) when the reference carries a type — two
+ * objects of the same key and different types (`application/ACME`,
+ * `processus/ACME`) stay two objects —, the key alone when it carries
+ * none. For an element that is not attached, the DMN element id.
+ * `referenceId({ cle, type })` builds it.
+ */
+export type ObjectId = string;
 
 /** A host object designated by its key (and optional type). */
 export interface HostObjectRef {
@@ -60,9 +71,19 @@ export interface ObjectMatch {
   /**
    * Key of the cartography object the element is attached to
    * (`urban:reference`), otherwise the id of the DMN element (same
-   * rule as urban-bpmn). Accepted as is by `select`.
+   * rule as urban-bpmn). Accepted as is by `select`. Two objects of
+   * the same key and different types have the same `cle`: tell them
+   * apart by `id`.
    */
   cle: ObjectKey;
+  /**
+   * Identifier of the object (since 3.1.0, see {@link ObjectId}):
+   * `type/CLÉ` for an element attached to a typed reference, the key
+   * alone for a reference without type, the DMN element id for an
+   * element that is not attached. One result per `id`. Accepted as is
+   * by `select` and by the answer of the `search` delegate.
+   */
+  id: ObjectId;
   /** Its drawn name, or the key when the element has no name. */
   libelle: string;
 }
@@ -146,14 +167,15 @@ export interface UrbanDmnDelegates {
    * search with EVERY searched element, attached or not (see
    * `SearchCandidate.rattache`): first those the component found
    * (`trouve: true`), in the order it would return them, then the
-   * others by label then key. Returns the keys to keep, in the wanted
-   * order (cartography keys or element ids, as in `cle`); unknown keys
-   * and duplicates are ignored. A rejection
+   * others by label then key. Returns the objects to keep, in the
+   * wanted order: identifiers as in `id` (since 3.1.0), or keys as in
+   * `cle` — a key alone keeps every candidate of that key, whatever
+   * its type; unknown keys and duplicates are ignored. A rejection
    * rejects `search`; anything but an array of strings rejects it with
    * a `TypeError`.
    */
   search?(texte: string, candidats: SearchCandidate[]):
-    Promise<ObjectKey[]> | ObjectKey[];
+    Promise<Array<ObjectId | ObjectKey>> | Array<ObjectId | ObjectKey>;
 }
 
 /** What the `attach` delegate receives. */
@@ -316,7 +338,8 @@ export interface SetXmlOptions {
   /**
    * Host objects already referenced by the file: their names
    * replace the displayed names of the attached elements (the host
-   * is the source of truth for names).
+   * is the source of truth for names). Matched by type and key, as
+   * `refreshReferencedNames` does: pass the `type` of each object.
    */
   referencedObjects?: ReadonlyArray<HostObject>;
 }
@@ -423,11 +446,13 @@ export interface UrbanDmnApi {
    * Key: the cartography object's key for an attached element, else
    * the DMN element id; when an unattached element's id equals the key
    * of a placed cartography object, the object wins and that element
-   * is not listed. One entry per key, even when drawn several times
-   * (the first shape gives the label). Label: the drawn name, or the
+   * is not listed. One entry per object (`id`: type and key), even
+   * when drawn several times (the first shape gives the label); two
+   * objects of the same key and different types are two entries.
+   * Label: the drawn name, or the
    * key when the element has no name. Order: labels starting with the
    * text first, then the others; within each group by label (French
-   * collation, numeric) then key. A blank text lists every searched
+   * collation, numeric), then key, then `id`. A blank text lists every searched
    * element; no model open: an empty list. The `search` delegate, when
    * given, decides the result. Reads only: no change, no event.
    * Rejects with a `TypeError` when `texte` is not a string.
@@ -436,14 +461,17 @@ export interface UrbanDmnApi {
 
   /**
    * Selects every shape of the cartography object `cle` on the
-   * diagram, or, when no shape carries that key, the shapes of the
+   * diagram — an identifier `type/CLÉ` (`ObjectMatch.id`, since 3.1.0)
+   * designates the object of that type and key; a key alone, every
+   * object of that key, whatever its type —, or, when no shape carries
+   * it, the shapes of the
    * element whose DMN id is `cle`, attached or not (returning to the
    * diagram first if a decision table is shown) and scrolls it into the view without changing the zoom.
    * Emits `urban-dmn-selection` when the selection changes, like a
    * click. Allowed read-only. Returns false, changing nothing, when no
    * drawn element matches `cle` or no model is open.
    */
-  select(cle: ObjectKey): boolean;
+  select(cle: ObjectId | ObjectKey): boolean;
 
   /**
    * Reads the properties of a diagram element (by id): which
@@ -480,6 +508,10 @@ export interface UrbanDmnApi {
    * Renames the elements attached to the given host objects —
    * same effect as the `referencedObjects` option of `setXml`,
    * for later updates. Returns the number of elements renamed.
+   * An element takes the name of the object of the same type and key;
+   * when its reference or the object has no type, of the object of
+   * the same key, provided that key designates only one of them
+   * (since 3.1.0; the key alone before).
    */
   refreshReferencedNames(objects: ReadonlyArray<HostObject>): number;
 

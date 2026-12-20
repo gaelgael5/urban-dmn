@@ -4,6 +4,7 @@ export * from './contract/types.ts';
 export * from './errors.ts';
 export * from './export/types.ts';
 export { exportDmn } from './export/export.ts';
+export { referenceId } from './references.ts';
 export * from './themes.ts';
 export { UrbanDmnElement } from './web-component/UrbanDmnElement.tsx';
 

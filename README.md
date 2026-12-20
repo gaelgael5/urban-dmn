@@ -84,23 +84,27 @@ parmi les éléments dessinés sur le schéma, rattachés ou non à un
 objet carto, ceux dont le libellé contient le texte, sans tenir
 compte de la casse ni des accents. La clé est celle de l'objet carto
 si l'élément est rattaché (`urban:reference`), sinon son id DMN.
-`select` les sélectionne et les amène dans l'écran.
+L'identifiant `id` (3.1.0) désigne l'objet par son type et sa clé
+(`application/ACME`), comme urban-bpmn : deux objets de même clé et de
+types différents restent deux résultats. `select` les sélectionne et
+les amène dans l'écran.
 
 ```js
-const trouves = await editor.search("client");  // [{ cle, libelle }]
-editor.select(trouves[0].cle);                    // true, ou false si non dessiné
+const trouves = await editor.search("client");  // [{ cle, id, libelle }]
+editor.select(trouves[0].id);                     // true, ou false si non dessiné
 ```
 
 Pour filtrer sur ce que le composant ne connaît pas (propriétés,
 objets reliés dans le catalogue de l'hôte), le délégué `search` reçoit
 **tous** les éléments cherchés, avec le verdict du composant
 (`trouve`) et la marque `rattache` (`cle` est alors une clé d'objet
-carto, sinon un id DMN), et rend les clés à garder, dans l'ordre
-voulu :
+carto, sinon un id DMN), et rend les identifiants (`id`) à garder,
+dans l'ordre voulu :
 
 ```js
 editor.setXml(xml, { referencedObjects: [
-  { cle: "OBJ-42", nom: "Score de risque client", proprietes: { responsable: "X" } }
+  { cle: "OBJ-42", type: "donnee", nom: "Score de risque client",
+    proprietes: { responsable: "X" } }
 ] });
 editor.delegates = {
   async search(texte, candidats) {
@@ -108,7 +112,7 @@ editor.delegates = {
     return candidats
       .filter((c) => c.trouve && c.rattache
         && c.objet.proprietes?.responsable === "X")
-      .map((c) => c.cle);
+      .map((c) => c.id);
   }
 };
 ```
