@@ -4,7 +4,7 @@ Politique de version : semver, sur la surface décrite par
 [`docs/contrat.md`](docs/contrat.md) — une rupture de ce contrat
 impose une version majeure et est annoncée ici.
 
-## 3.3.0 — non publiée
+## 3.3.0 — 20 décembre 2026
 
 **Les noms venus de l'hôte sont rendus valides en FEEL** (ticket
 a88e9170). Un objet de la cartographie nommé « (PAM) Plateforme de
@@ -40,7 +40,7 @@ nom avant de l'écrire. La clé de la référence ne change pas.
 - Rien à faire. Un hôte qui compare le nom d'un élément au nom de son
   objet compare à `toFeelName(nom, cle)`.
 
-## 3.2.0 — non publiée
+## 3.2.0 — sans release propre (livrée avec la 3.3.0)
 
 Suit la 3.1.0 (désignation des objets par type et clé). Ajout, aucune
 rupture : rien ne change pour un hôte qui n'utilise pas le nouveau
@@ -76,7 +76,7 @@ genre.
   (chaîne, vide par défaut) : la proposer seulement avec le genre
   `decision-table`, ou la renseigner lui-même depuis `decisions()`.
 
-## 3.1.0 — non publiée
+## 3.1.0 — 20 décembre 2026
 
 **Un objet de l'hôte est désigné par son type et sa clé**, comme dans
 urban-bpmn 0.5.0. Deux objets de même clé et de types différents
