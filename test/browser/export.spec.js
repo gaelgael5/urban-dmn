@@ -101,7 +101,7 @@ describe('getExportCapabilities', () => {
     const png = caps.formats.find((f) => f.id === 'png');
     expect(png.output).toBe('binary');
     expect(png.genres[0].id).toBe('drd');
-    expect(png.options.map((o) => o.id)).toEqual([ 'margin', 'background', 'scale' ]);
+    expect(png.options.map((o) => o.id)).toEqual([ 'margin', 'background', 'scale', 'decision' ]);
     const scale = png.options.find((o) => o.id === 'scale');
     expect([ scale.default, scale.min, scale.max ]).toEqual([ 2, 1, 4 ]);
   });

@@ -14,6 +14,7 @@ import { name as packageName, version as packageVersion }
   from '../../package.json';
 import capabilitiesSource from './capabilities.json';
 import { renderDrdSvg } from './drd-svg.ts';
+import { decisionTables, renderNoTableSvg, renderTableSvg } from './table-svg.ts';
 import {
   ExportError,
   type ExportCapabilities,
@@ -42,6 +43,9 @@ export function exportCapabilities(): ExportCapabilities {
  * of the attribute.
  */
 const COLOR = /^(transparent|#[0-9a-f]{3,8}|[a-z]{3,20}|rgba?\(\s*[\d.]+%?\s*,\s*[\d.]+%?\s*,\s*[\d.]+%?\s*(,\s*[\d.]+\s*)?\))$/i;
+
+/** Genre of the decision table picture (ticket 884646c9). */
+export const TABLE_GENRE = 'decision-table';
 
 interface Resolved {
   format: ExportFormat;
@@ -93,10 +97,22 @@ export function resolveRequest(request: ExportRequest): Resolved {
         || (spec.max !== undefined && value > spec.max)) {
         throw invalid(`a number between ${ spec.min } and ${ spec.max } is expected`);
       }
-    } else if (typeof value !== 'string' || (id === 'background' && !COLOR.test(value))) {
-      throw invalid('a color (#rrggbb, rgb(), name or transparent) is expected');
+    } else if (id === 'background') {
+      if (typeof value !== 'string' || !COLOR.test(value)) {
+        throw invalid('a color (#rrggbb, rgb(), name or transparent) is expected');
+      }
+    } else if (typeof value !== 'string') {
+      throw invalid('a string is expected');
     }
     options[id] = value;
+  }
+  // la table à dessiner n'a de sens que pour le genre table : la
+  // donner pour le DRD est une erreur de l'hôte, pas une option ignorée
+  if (genre !== TABLE_GENRE && options.decision) {
+    throw new ExportError('EXPORT_OPTION_INVALID',
+      `Invalid option decision for ${ format.id }: it only applies to the `
+      + `${ TABLE_GENRE } genre.`,
+      { requested: 'decision', accepted: format.options.map((o) => o.id) });
   }
   return { format, genre, version, options };
 }
@@ -193,15 +209,47 @@ export async function produceExport(source: ExportSource,
       background: String(options.background),
       strokeStyles: source.strokeStyles
     };
+    let suffix = '';
+    let views: Pick<ExportResult, 'view' | 'views'> = {};
+    let draw: (rasterScale?: number) => {
+      svg: string; width: number; height: number; empty: boolean;
+      counts: ExportResult['counts']; warnings: ExportResult['warnings'];
+    };
+    if (genre === TABLE_GENRE) {
+      // la table désignée par l'id DMN de sa décision : stable d'une
+      // version du fichier à l'autre (un renommage ne change pas l'id)
+      const tables = decisionTables(definitions);
+      const wanted = String(options.decision ?? '');
+      const entry = wanted === '' ? tables[0]
+        : tables.find((t) => t.id === wanted);
+      if (wanted !== '' && !entry) {
+        throw new ExportError('EXPORT_VIEW_UNKNOWN',
+          `No decision table for decision « ${ wanted } » in the model.`,
+          { requested: wanted, accepted: tables.map((t) => t.id) });
+      }
+      views = { views: tables.map((t) => ({ id: t.id, label: t.label })) };
+      if (entry) {
+        suffix = '-' + slug(entry.label);
+        views.view = { id: entry.id, label: entry.label };
+        draw = (scale = 1) => renderTableSvg(entry, drawingOptions, scale);
+      } else {
+        draw = (scale = 1) => renderNoTableSvg(drawingOptions, scale);
+      }
+    } else {
+      draw = (scale = 1) => renderDrdSvg(definitions, drawingOptions, scale);
+    }
+    const named = (r: ExportResult): ExportResult => ({ ...r,
+      filename: base + suffix + '.' + format.extension, ...views });
+
     if (format.id === 'svg') {
-      const drawing = renderDrdSvg(definitions, drawingOptions);
-      return result(drawing.svg, drawing.counts,
-        drawing.empty ? [ EMPTY_WARNING, ...drawing.warnings ] : drawing.warnings);
+      const drawing = draw();
+      return named(result(drawing.svg, drawing.counts,
+        drawing.empty ? [ EMPTY_WARNING, ...drawing.warnings ] : drawing.warnings));
     }
 
     // png : la rastérisation du MÊME SVG (standard §5 bis)
     const scale = Number(options.scale);
-    const probe = renderDrdSvg(definitions, drawingOptions);
+    const probe = draw();
     const width = Math.round(probe.width * scale);
     const height = Math.round(probe.height * scale);
     if (width > MAX_CANVAS_SIDE || height > MAX_CANVAS_SIDE) {
@@ -209,10 +257,10 @@ export async function produceExport(source: ExportSource,
         `The PNG would be ${ width } × ${ height } px, beyond what the browser `
         + `can rasterize (${ MAX_CANVAS_SIDE } px per side): lower the scale.`);
     }
-    const drawing = renderDrdSvg(definitions, drawingOptions, scale);
+    const drawing = draw(scale);
     const png = await rasterize(drawing.svg, width, height);
-    return result(png, drawing.counts,
-      drawing.empty ? [ EMPTY_WARNING, ...drawing.warnings ] : drawing.warnings);
+    return named(result(png, drawing.counts,
+      drawing.empty ? [ EMPTY_WARNING, ...drawing.warnings ] : drawing.warnings));
   } catch (error) {
     if (error instanceof ExportError) {
       throw error;
