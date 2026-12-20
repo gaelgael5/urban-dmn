@@ -20,6 +20,7 @@
  */
 
 import type { HostObjectRef, ObjectId } from './contract/types.ts';
+import { toFeelName } from './feel-name.ts';
 
 /**
  * Identifier of the host object a reference designates: `type/CLÉ`
@@ -145,7 +146,10 @@ export function refreshNames(
 ): number {
   let renamed = 0;
   for (const { element, ref } of listReferences(definitions)) {
-    const name = findReferenced(objects, ref)?.nom;
+    const given = findReferenced(objects, ref)?.nom;
+    // le nom de l'hôte rendu valide en FEEL, comme à la pose : le nom
+    // corrigé déjà en place ne compte pas comme un renommage
+    const name = given === undefined ? undefined : toFeelName(given, ref.cle);
     if (name !== undefined && element['@_name'] !== name) {
       element['@_name'] = name;
       if (element.variable) {

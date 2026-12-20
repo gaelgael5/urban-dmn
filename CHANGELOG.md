@@ -4,6 +4,42 @@ Politique de version : semver, sur la surface décrite par
 [`docs/contrat.md`](docs/contrat.md) — une rupture de ce contrat
 impose une version majeure et est annoncée ici.
 
+## 3.3.0 — non publiée
+
+**Les noms venus de l'hôte sont rendus valides en FEEL** (ticket
+a88e9170). Un objet de la cartographie nommé « (PAM) Plateforme de
+gestion d'accès à privilège » donnait un élément au nom invalide : les
+parenthèses sont interdites dans un nom FEEL, donc dans un nom
+d'élément DMN. Seul le composant connaît ces règles : il corrige le
+nom avant de l'écrire. La clé de la référence ne change pas.
+
+### Ajouts
+
+- **`toFeelName(nom, repli?)`**, exporté : le nom qu'un objet de
+  l'hôte prendra sur un élément. Règle dans `docs/contrat.md`, « Noms
+  venus de l'hôte : valides en FEEL ».
+
+### Changements de comportement
+
+- **Par tous les chemins qui écrivent le nom d'un objet de l'hôte** :
+  `addReferencedNode` (nom transmis, `resolveObjectName` ou la clé),
+  `setElementReference` et le délégué `attach`, `setXml` avec
+  `referencedObjects`, `refreshReferencedNames`. Les caractères
+  interdits deviennent des espaces, les espaces sont réduites, un
+  chiffre en tête prend un `_` devant ; un nom vidé prend la clé de
+  l'objet. « (PAM) Plateforme de gestion d'accès à privilège » →
+  « PAM Plateforme de gestion d'accès à privilège ».
+- Un nom déjà valide ne change pas. Rouvrir un fichier avec les noms
+  d'origine ne réécrit rien : `refreshReferencedNames` rend 0 et
+  n'émet pas `urban-dmn-change` quand le nom corrigé est en place.
+- Version mineure, et non majeure : seuls les noms invalides en FEEL
+  changent, et c'était le défaut à corriger.
+
+### Pour l'hôte
+
+- Rien à faire. Un hôte qui compare le nom d'un élément au nom de son
+  objet compare à `toFeelName(nom, cle)`.
+
 ## 3.2.0 — non publiée
 
 Suit la 3.1.0 (désignation des objets par type et clé). Ajout, aucune

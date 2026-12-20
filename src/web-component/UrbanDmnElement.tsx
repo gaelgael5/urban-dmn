@@ -70,6 +70,7 @@ import {
   type ExportRequest,
   type ExportResult
 } from '../export/types.ts';
+import { toFeelName } from '../feel-name.ts';
 import { uuid } from '../ids.ts';
 
 /** Casse et accents ignorés : « categorie » trouve « Catégorie client ». */
@@ -467,11 +468,12 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
     const operation = 'addReferencedNode';
     this.#assertWritable(operation);
     this.#openState(operation);
-    const name = options.nom
+    // le nom de l'objet de l'hôte, rendu valide en FEEL (repli : la clé)
+    const name = toFeelName(options.nom
       ?? this.#delegates.resolveObjectName?.({
         cle: options.cle, type: options.type
       })
-      ?? options.cle;
+      ?? options.cle, options.cle);
     const kind = options.kind ?? 'inputData';
     const position = options.position ?? this.#viewCenterFor(160, 80);
 
@@ -833,9 +835,11 @@ export class UrbanDmnElement extends HTMLElement implements UrbanDmnApi {
         cle: objet.cle, type: objet.type
       });
       if (objet.nom !== undefined) {
-        target['@_name'] = objet.nom;
+        // même correction FEEL qu'à la pose (délégué attach compris)
+        const name = toFeelName(objet.nom, objet.cle);
+        target['@_name'] = name;
         if ('variable' in target && target.variable) {
-          target.variable['@_name'] = objet.nom;
+          target.variable['@_name'] = name;
         }
       }
     });

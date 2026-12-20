@@ -58,6 +58,7 @@ déclaration préalable (aucun `process` à déclarer) — gardé en CI par
 | `CHANGE_EVENT`, `SELECTION_EVENT`, `VIEW_EVENT`, `ERROR_EVENT` | noms des événements |
 | `UrbanDmnError`, type `UrbanDmnErrorCode`, type `ErrorDetail` | erreurs typées |
 | `exportDmn(xml, requête)` | export sans élément, depuis un XML DMN (voir « Exports ») |
+| `toFeelName(nom, repli?)` | le nom qu'un objet de l'hôte prend sur un élément (3.3.0) : `nom` rendu valide en FEEL, `repli` s'il n'en reste rien (voir « Noms venus de l'hôte : valides en FEEL ») |
 | `referenceId({ cle, type })` | l'identifiant d'un objet de l'hôte (3.1.0) : `type/CLÉ`, ou la clé seule sans type (voir « Désigner un objet : type et clé ») |
 | `ExportError`, types `ExportCapabilities`, `ExportFormat`, `ExportOptionSpec`, `ExportRequest`, `ExportResult`, `ExportWarning`, `ExportErrorCode` | exports, formes du standard urban-* |
 | types `UrbanDmnApi`, `UrbanDmnDelegates`, `AttachContext`, `HostObjectRef`, `HostObject`, `ObjectKey`, `ObjectId`, `CartographyObject`, `ObjectMatch`, `SearchCandidate`, `ReferencedKind`, `AddReferencedNodeOptions`, `SetXmlOptions`, `UrbanDmnNodeStyle`, `UrbanDmnSummary`, `ReferenceEntry`, `SelectedElement`, `ViewDetail`, `DecisionEntry`, `ElementProperties`, `ElementPropertiesPatch`, `ElementPropertyName`, `ModelProperties`, `ModelPropertiesPatch`, `PropertyChoices` | formes échangées |
@@ -89,12 +90,12 @@ l'appelant avale l'exception.
 
 | Méthode | Rend | Codes d'erreur possibles |
 |---|---|---|
-| `setXml(xml, options?)` | `void` — **ne lève jamais** : un document illisible s'affiche en message dans le composant, émet l'événement et renseigne `lastError` / `lastErrorCode`. Accepte DMN 1.0 → 1.6, mis à niveau en mémoire. `options.referencedObjects` renomme les éléments rattachés (objet de même type et de même clé, voir « Désigner un objet : type et clé ») ; ces objets (`proprietes` comprises) remplacent ceux du document précédent pour le délégué `search`. La vue du schéma est **cadrée sur tout le dessin** (zoom ≤ 100 %), sans `urban-dmn-change` ; un élément caché au moment du `setXml` est cadré quand il devient visible | `document_vide`, `xml_invalide` (par événement) |
+| `setXml(xml, options?)` | `void` — **ne lève jamais** : un document illisible s'affiche en message dans le composant, émet l'événement et renseigne `lastError` / `lastErrorCode`. Accepte DMN 1.0 → 1.6, mis à niveau en mémoire. `options.referencedObjects` renomme les éléments rattachés (objet de même type et de même clé, voir « Désigner un objet : type et clé » ; nom rendu valide en FEEL, voir « Noms venus de l'hôte ») ; ces objets (`proprietes` comprises) remplacent ceux du document précédent pour le délégué `search`. La vue du schéma est **cadrée sur tout le dessin** (zoom ≤ 100 %), sans `urban-dmn-change` ; un élément caché au moment du `setXml` est cadré quand il devient visible | `document_vide`, `xml_invalide` (par événement) |
 | `getXml()` | `string` — DMN 1.6, DMNDI compris | `aucun_modele` |
-| `addReferencedNode(options)` | `string` — id de l'élément créé, rattaché à l'objet hôte : `options.kind` (`ReferencedKind`) vaut `inputData` (défaut), `knowledgeSource`, `decision` ou `bkm` ; une Decision ou un BKM naît comme depuis la palette, sans expression (l'utilisateur la choisit en l'ouvrant). Sans `options.position`, posée au centre de la partie visible du schéma ((80, 80) si le schéma n'est pas affiché) | `lecture_seule`, `aucun_modele` |
-| `setElementReference(elementId, objet)` | `void` — pose ou remplace la référence d'une Input Data, Knowledge Source, Decision ou BKM existante ; renomme si `objet.nom` | `lecture_seule`, `aucun_modele`, `element_inconnu`, `element_non_rattachable` |
+| `addReferencedNode(options)` | `string` — id de l'élément créé, rattaché à l'objet hôte : `options.kind` (`ReferencedKind`) vaut `inputData` (défaut), `knowledgeSource`, `decision` ou `bkm` ; une Decision ou un BKM naît comme depuis la palette, sans expression (l'utilisateur la choisit en l'ouvrant). Sans `options.position`, posée au centre de la partie visible du schéma ((80, 80) si le schéma n'est pas affiché). Le nom (`options.nom`, sinon `resolveObjectName`, sinon la clé) est rendu valide en FEEL | `lecture_seule`, `aucun_modele` |
+| `setElementReference(elementId, objet)` | `void` — pose ou remplace la référence d'une Input Data, Knowledge Source, Decision ou BKM existante ; renomme si `objet.nom`, rendu valide en FEEL | `lecture_seule`, `aucun_modele`, `element_inconnu`, `element_non_rattachable` |
 | `references()` | `ReferenceEntry[]` | `aucun_modele` |
-| `refreshReferencedNames(objets)` | `number` — éléments renommés (même correspondance que `referencedObjects`) ; les objets donnés (`proprietes` comprises) sont retenus pour le délégué `search`, même quand aucun nom ne change | `lecture_seule`, `aucun_modele` |
+| `refreshReferencedNames(objets)` | `number` — éléments renommés (même correspondance que `referencedObjects`, même correction FEEL : un nom corrigé déjà en place ne compte pas) ; les objets donnés (`proprietes` comprises) sont retenus pour le délégué `search`, même quand aucun nom ne change | `lecture_seule`, `aucun_modele` |
 | `setNodeStyle(elementId, style)` | `void` — couleurs écrites dans le DMNDI (elles voyagent dans le fichier) ; `traitStyle` est une présentation locale. **En lecture seule**, un style qui ne porte que `traitStyle` est appliqué (rien n'est écrit, aucun `urban-dmn-change`) ; une couleur (`fond`, `trait`, `police`) fait refuser tout le style (`lecture_seule`), rien n'est appliqué | `lecture_seule`, `aucun_modele`, `element_inconnu`, `element_sans_forme` |
 | `getNodeStyle(elementId)` | `UrbanDmnNodeStyle` | `aucun_modele`, `element_inconnu`, `element_sans_forme` |
 | `fit()` | `void` — recentre le schéma au milieu de la vue et ajuste le zoom pour que tout le dessin soit visible et lisible : un petit dessin est agrandi jusqu'à 200 %, un grand réduit jusqu'à 10 % ; même effet que le bouton « Tout afficher » ; sans effet quand la table est affichée ou le schéma vide | `aucun_modele` |
@@ -294,7 +295,7 @@ il le lui demande.
 
 | Délégué | Appelé quand | Rend |
 |---|---|---|
-| `resolveObjectName({ cle, type })` | un nœud rattaché est créé sans nom | le nom affiché, ou `undefined` (repli : la clé) |
+| `resolveObjectName({ cle, type })` | un nœud rattaché est créé sans nom | le nom de l'objet, ou `undefined` (repli : la clé) ; rendu valide en FEEL avant d'être écrit |
 | `resolveNodeStyle({ cle, type, kind })` | un nœud rattaché est créé sans style | le style de naissance, ou `undefined` (apparence d'origine) |
 | `attach({ elementId, kind, reference? })` | l'utilisateur active la commande « Rattacher » sur une Input Data, Knowledge Source, Decision ou BKM sélectionnée (`kind` : `ReferencedKind`) | l'objet choisi (`HostObject`, éventuellement par promesse), ou `null` pour ne rien changer. La commande n'existe que si ce délégué est fourni, et jamais en lecture seule. Un rejet du délégué est traité comme une annulation (c'est à l'hôte d'en informer l'utilisateur) |
 | `search(texte, candidats)` | `search(texte)` est appelé avec un modèle ouvert — une fois par appel | les objets à garder (identifiants `ObjectId` ou clés `ObjectKey`, éventuellement par promesse), dans l'ordre voulu (voir ci-dessous) |
@@ -374,6 +375,42 @@ son type, et `application/ACME` et `processus/ACME` sont deux objets.
   l'hôte…), l'objet de même clé **s'il est le seul** de cette clé
   dans la liste ; sinon aucun — jamais le nom d'un autre objet.
   L'hôte passe donc le `type` de chaque objet.
+
+## Noms venus de l'hôte : valides en FEEL
+
+Depuis la **3.3.0**, un nom d'objet donné par l'hôte est rendu
+**valide en FEEL** avant d'être écrit sur un élément, par tous les
+chemins : `addReferencedNode` (nom transmis ou rendu par
+`resolveObjectName`, ou la clé), `setElementReference` et le délégué
+`attach`, `setXml` avec `referencedObjects`, `refreshReferencedNames`.
+Le nom d'un élément DMN est un nom FEEL ; « (PAM) Plateforme… » n'en
+est pas un (parenthèses). La clé de la référence ne change jamais, ni
+le nom de l'objet chez l'hôte. `toFeelName(nom, repli)` rend le nom
+que l'élément prendra.
+
+Un nom FEEL commence par une lettre, `_` ou `?`, et continue par des
+lettres (accents compris), chiffres, marques combinantes, `·`, `‿`,
+`⁀`, les symboles `. / - ' ’ + *` et des espaces simples. La
+correction :
+
+1. tout autre caractère devient une espace : « (PAM) Plateforme de
+   gestion d'accès à privilège » → « PAM Plateforme de gestion
+   d'accès à privilège » ; « R&D, "labo" » → « R D labo » ;
+2. les espaces sont réduites à une et retirées aux bouts ;
+3. un symbole ou une marque en tête est retiré : « - tiret » →
+   « tiret » ;
+4. un chiffre en tête est gardé derrière un `_` : « 1001 CRM » →
+   « _1001 CRM » ;
+5. un nom qui ne garde rien (« ( ) ») prend la **clé de l'objet**,
+   corrigée de même ; s'il n'en reste rien non plus, `_`.
+
+Un nom déjà valide ne change pas, et la correction est stable :
+rouvrir un fichier avec les noms d'origine de l'hôte ne réécrit rien
+et n'émet aucun `urban-dmn-change`. Deux objets dont les noms
+corrigés coïncident restent distincts par leur référence (type et
+clé). Ne sont pas traités : les noms saisis à la main dans l'éditeur
+(texte libre, l'éditeur n'évalue pas le FEEL) et les mots réservés de
+FEEL (`true`, `null`…) pris comme nom entier.
 
 ## Format de fichier : la référence hôte
 
